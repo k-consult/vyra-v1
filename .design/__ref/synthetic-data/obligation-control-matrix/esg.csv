@@ -1,0 +1,12 @@
+ASSET_TYPE,OBLIGATION,CONTROL,CADENCE
+Boiler,Scope 1 GHG disclosed,Fuel log + emission calc,Quarterly
+Boiler,Energy intensity disclosed,Fuel log (reused),Annual
+DG Set,Scope 1 GHG disclosed,Fuel log + emission calc,Quarterly
+DG Set,Diesel consumption disclosed,Fuel log (reused),Monthly
+STP,Water recycled/reused disclosed,Water meter log,Quarterly
+STP,Water intensity disclosed,Same meter log,Annual
+ETP,Water discharge disclosed,Discharge log,Quarterly
+Compressor,Energy consumption disclosed,Energy meter log,Quarterly
+Chiller,Energy consumption disclosed,Energy meter log,Quarterly
+Chiller,GHG - refrigerant leakage,Same leak log (reused),Annual
+Hazardous Waste Yard,Hazardous waste disclosed,Waste log - same manifest data (reused),Quarterly

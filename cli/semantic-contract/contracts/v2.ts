@@ -97,6 +97,15 @@ export const v2: Contract = {
                 sourceAnchor: 'sourceAnchor',
                 reportId: 'reportId',
                 subjectTypeId: 'subjectTypeId',
+                // Legal/standard-mandated cadence, same split shape as Report's
+                // cadenceUnit/cadenceInterval/cadenceRaw — distinct from a tenant's
+                // actual Task/Schedule cadence (how often the scheduled check runs),
+                // which can legitimately run tighter than the obligation requires.
+                // Needed to compare cadence across frameworks when the same real-world
+                // requirement is sourced from more than one (control-matrix-plan.md §2).
+                frequencyUnit: 'frequencyUnit',
+                frequencyInterval: 'frequencyInterval',
+                cadenceRaw: 'cadenceRaw',
                 tags: { mapTo: 'tags', isArray: true },
             },
             axes: [Axis.Regulatory],

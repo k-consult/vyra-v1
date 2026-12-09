@@ -1,0 +1,2 @@
+id,name,obligationType,clauseId,mandatory,catalogVersion,sourceDocumentId,sourceAnchor,reportId,subjectTypeId,tags,frequencyUnit,frequencyInterval,cadenceRaw
+FIRE-01,Valid Fire NOC must be held and the fire-fighting system maintained in working order,Mandatory,CLA-REG-002,Y,1.0,REG-002-DOC,Fire NOC Issuance and Renewal,,ST-FIRE_SYSTEM,Fire|Fire System|subjectTo|Mandatory|Framework:CPCB,month,12,Annual

@@ -1,0 +1,22 @@
+id,name,controlType,description,complianceAreaId,riskId,obligationId,clauseId,standardId,regulationId,authorityId,tags
+CTRL-AMCI-01,Boiler — Statutory Inspection + Certificate,Detective,Boiler must pass its annual statutory inspection,CA-010,,AMCI-01,CLA-AMC-CADENCE,STD-AMC-REF,,,Insurance|Framework:AMC-Insurance
+CTRL-AMCI-02,Boiler — AMC Visit + Service Report,Preventive,Boiler AMC preventive maintenance must be performed,CA-007,,AMCI-02,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-03,Boiler — Inspection Cert (reused),Detective,Boiler explosion insurance policy must stay valid (cert-backed),CA-010,,AMCI-03,CLA-AMC-CADENCE,STD-AMC-REF,,,Insurance|Framework:AMC-Insurance
+CTRL-AMCI-04,DG Set — AMC Visit,Preventive,DG Set quarterly AMC service must be performed,CA-007,,AMCI-04,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-05,DG Set — AMC Visit + Enclosure Check (reused),Preventive,DG Set acoustic enclosure must be maintained,CA-007,,AMCI-05,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-06,DG Set — AMC + Fire Extinguisher Check,Preventive,DG Set fire/breakdown cover maintenance must be performed,CA-007,,AMCI-06,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-07,STP — AMC Visit,Preventive,STP AMC preventive maintenance must be performed,CA-007,,AMCI-07,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-08,STP — AMC Visit (reused),Preventive,STP breakdown cover must be maintained,CA-010,,AMCI-08,CLA-AMC-CADENCE,STD-AMC-REF,,,Insurance|Framework:AMC-Insurance
+CTRL-AMCI-09,ETP — AMC Visit,Preventive,ETP AMC preventive maintenance must be performed,CA-007,,AMCI-09,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-10,Compressor — AMC Visit,Preventive,Compressor AMC service must be performed,CA-007,,AMCI-10,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-11,Compressor — AMC Visit (reused),Preventive,Compressor breakdown cover must be maintained,CA-010,,AMCI-11,CLA-AMC-CADENCE,STD-AMC-REF,,,Insurance|Framework:AMC-Insurance
+CTRL-AMCI-12,Chiller — AMC Visit,Preventive,Chiller AMC service must be performed,CA-007,,AMCI-12,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-13,Chiller — AMC Visit (reused),Preventive,Chiller breakdown cover must be maintained,CA-010,,AMCI-13,CLA-AMC-CADENCE,STD-AMC-REF,,,Insurance|Framework:AMC-Insurance
+CTRL-AMCI-14,Fire System — Extinguisher Inspection,Preventive,Fire System extinguishers must be checked,CA-007,,AMCI-14,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-15,Fire System — Extinguisher Inspection (reused),Preventive,Fire System insurance policy requires the system be kept maintained,CA-010,,AMCI-15,CLA-AMC-CADENCE,STD-AMC-REF,,,Insurance|Framework:AMC-Insurance
+CTRL-AMCI-16,Fire System — AMC Visit (Pumps/Sprinklers),Preventive,Fire System pumps/sprinklers AMC must be performed,CA-007,,AMCI-16,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-17,Transformer — AMC Visit + Oil Test,Preventive,Transformer AMC/maintenance must be performed,CA-007,,AMCI-17,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-18,Transformer — AMC Visit (reused),Preventive,Transformer breakdown/fire cover must be maintained,CA-010,,AMCI-18,CLA-AMC-CADENCE,STD-AMC-REF,,,Insurance|Framework:AMC-Insurance
+CTRL-AMCI-19,Lift/Elevator — Inspection + Licence,Detective,Lift/Elevator must pass its statutory inspection,CA-010,,AMCI-19,CLA-AMC-CADENCE,STD-AMC-REF,,,Insurance|Framework:AMC-Insurance
+CTRL-AMCI-20,Lift/Elevator — AMC Visit,Preventive,Lift/Elevator AMC preventive maintenance must be performed,CA-007,,AMCI-20,CLA-AMC-CADENCE,STD-AMC-REF,,,AMC|Framework:AMC-Insurance
+CTRL-AMCI-21,Lift/Elevator — Inspection Cert (reused),Detective,Lift/Elevator third-party liability cover must stay valid (cert-backed),CA-010,,AMCI-21,CLA-AMC-CADENCE,STD-AMC-REF,,,Insurance|Framework:AMC-Insurance

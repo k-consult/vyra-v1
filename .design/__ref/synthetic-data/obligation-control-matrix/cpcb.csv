@@ -1,0 +1,12 @@
+ASSET_TYPE,OBLIGATION,CONTROL,CADENCE
+Boiler,Stack emissions within limits,Emission test + log,Monthly
+DG Set,Stack emissions within limits,Emission test,Quarterly
+DG Set,Stack height norm,Measure stack height,Annual
+DG Set,Used oil to authorised recycler + manifest,Handover + manifest,Per disposal
+STP,Treated water quality within limits,Water quality test,Monthly
+STP,Sludge disposal per norms,Sludge manifest,Monthly
+ETP,Effluent quality within limits,Effluent test,Monthly
+ETP,ETP sludge disposal,Sludge manifest,Monthly
+Fire System,Fire NOC - system maintained,Fire audit + NOC,Annual
+Hazardous Waste Yard,Hazardous waste to authorised disposer + manifest,Manifest + handover,Per disposal
+Hazardous Waste Yard,Storage - labelling + segregation,Storage inspection,Monthly

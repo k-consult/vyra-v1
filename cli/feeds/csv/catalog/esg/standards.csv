@@ -1,0 +1,2 @@
+id,name,body,version,description
+STD-ESG-REF,Vyra Reference — ESG Disclosure (generic),Vyra Reference,1.0,"Placeholder generic ESG disclosure framework (GHG/energy/water/waste reporting) used until a specific named standard (e.g. GRI, BRSR) is sourced and verified. Not a real certifying body — see control-matrix-plan.md D2."

@@ -1,0 +1,2 @@
+id,name,body,version,description
+STD-AMC-REF,Vyra Reference — Vendor/Insurer Cadence (generic),Vyra Reference,1.0,"Placeholder generic reference for recurring vendor-AMC and insurer-driven maintenance/inspection obligations. Non-regulatory by design — see control-matrix-plan.md D1/D2. A real tenant's own Contract/Warranty can later correlate against these rows (tenant-tier obligation-correlation-proposal, deferred — see Proposed Extension in vyra-schema.md)."

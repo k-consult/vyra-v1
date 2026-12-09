@@ -1,0 +1,2 @@
+id,name,clauseRef,text,regulationId,standardId,catalogVersion,sourceDocumentId,sourceAnchor,tags
+CLA-ESG-DISCLOSURE,ESG Environmental Disclosure (generic),ESG Environmental Disclosure,"Placeholder clause representing generic ESG environmental-performance disclosure requirements (GHG, energy, water, waste) — see control-matrix-plan.md D2 for why this is a reference standard, not a cited one.",,STD-ESG-REF,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,ESG|STD-ESG-REF

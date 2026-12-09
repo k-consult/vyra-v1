@@ -1,0 +1,12 @@
+id,name,controlType,description,complianceAreaId,riskId,obligationId,clauseId,standardId,regulationId,authorityId,tags
+CTRL-ESG-01,Boiler — Fuel Log + Emission Calc,Detective,Boiler Scope 1 GHG emissions must be disclosed,CA-008,,ESG-01,CLA-ESG-DISCLOSURE,STD-ESG-REF,,,ESG|Detective|Framework:ESG
+CTRL-ESG-02,Boiler — Fuel Log (reused),Detective,Boiler energy intensity must be disclosed,CA-008,,ESG-02,CLA-ESG-DISCLOSURE,STD-ESG-REF,,,ESG|Detective|Framework:ESG
+CTRL-ESG-03,DG Set — Fuel Log + Emission Calc,Detective,DG Set Scope 1 GHG emissions must be disclosed,CA-008,,ESG-03,CLA-ESG-DISCLOSURE,STD-ESG-REF,,,ESG|Detective|Framework:ESG
+CTRL-ESG-04,DG Set — Fuel Log (reused),Detective,DG Set diesel consumption must be disclosed,CA-008,,ESG-04,CLA-ESG-DISCLOSURE,STD-ESG-REF,,,ESG|Detective|Framework:ESG
+CTRL-ESG-05,STP — Water Meter Log,Detective,STP water recycled/reused must be disclosed,CA-008,,ESG-05,CLA-ESG-DISCLOSURE,STD-ESG-REF,,,ESG|Detective|Framework:ESG
+CTRL-ESG-06,STP — Water Meter Log (reused),Detective,STP water intensity must be disclosed,CA-008,,ESG-06,CLA-ESG-DISCLOSURE,STD-ESG-REF,,,ESG|Detective|Framework:ESG
+CTRL-ESG-07,ETP — Discharge Log,Detective,ETP water discharge must be disclosed,CA-008,,ESG-07,CLA-ESG-DISCLOSURE,STD-ESG-REF,,,ESG|Detective|Framework:ESG
+CTRL-ESG-08,Compressor — Energy Meter Log,Detective,Compressor energy consumption must be disclosed,CA-008,,ESG-08,CLA-ESG-DISCLOSURE,STD-ESG-REF,,,ESG|Detective|Framework:ESG
+CTRL-ESG-09,Chiller — Energy Meter Log,Detective,Chiller energy consumption must be disclosed,CA-008,,ESG-09,CLA-ESG-DISCLOSURE,STD-ESG-REF,,,ESG|Detective|Framework:ESG
+CTRL-ESG-10,Chiller — Leak Log (reused),Detective,Chiller refrigerant-leakage GHG must be disclosed,CA-008,,ESG-10,CLA-ESG-DISCLOSURE,STD-ESG-REF,,,ESG|Detective|Framework:ESG
+CTRL-ESG-11,Hazardous Waste Yard — Waste Log (reused manifest data),Detective,Hazardous Waste Yard waste volumes must be disclosed,CA-008,,ESG-11,CLA-ESG-DISCLOSURE,STD-ESG-REF,,,ESG|Detective|Framework:ESG

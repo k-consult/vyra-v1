@@ -1,0 +1,12 @@
+id,name,obligationType,clauseId,mandatory,catalogVersion,sourceDocumentId,sourceAnchor,reportId,subjectTypeId,tags,frequencyUnit,frequencyInterval,cadenceRaw
+ESG-01,Boiler Scope 1 GHG emissions must be disclosed,Disclosure,CLA-ESG-DISCLOSURE,N,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,,ST-BOILER,ESG|Boiler|subjectTo|Disclosure|Framework:ESG,month,3,Quarterly
+ESG-02,Boiler energy intensity must be disclosed,Disclosure,CLA-ESG-DISCLOSURE,N,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,,ST-BOILER,ESG|Boiler|subjectTo|Disclosure|Framework:ESG,month,12,Annual
+ESG-03,DG Set Scope 1 GHG emissions must be disclosed,Disclosure,CLA-ESG-DISCLOSURE,N,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,,ST-DG_SET,ESG|DG Set|subjectTo|Disclosure|Framework:ESG,month,3,Quarterly
+ESG-04,DG Set diesel consumption must be disclosed,Disclosure,CLA-ESG-DISCLOSURE,N,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,,ST-DG_SET,ESG|DG Set|subjectTo|Disclosure|Framework:ESG,month,1,Monthly
+ESG-05,STP water recycled/reused must be disclosed,Disclosure,CLA-ESG-DISCLOSURE,N,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,,ST-STP,ESG|STP|subjectTo|Disclosure|Framework:ESG,month,3,Quarterly
+ESG-06,STP water intensity must be disclosed,Disclosure,CLA-ESG-DISCLOSURE,N,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,,ST-STP,ESG|STP|subjectTo|Disclosure|Framework:ESG,month,12,Annual
+ESG-07,ETP water discharge must be disclosed,Disclosure,CLA-ESG-DISCLOSURE,N,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,,ST-ETP,ESG|ETP|subjectTo|Disclosure|Framework:ESG,month,3,Quarterly
+ESG-08,Compressor energy consumption must be disclosed,Disclosure,CLA-ESG-DISCLOSURE,N,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,,ST-COMPRESSOR,ESG|Compressor|subjectTo|Disclosure|Framework:ESG,month,3,Quarterly
+ESG-09,Chiller energy consumption must be disclosed,Disclosure,CLA-ESG-DISCLOSURE,N,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,,ST-CHILLER,ESG|Chiller|subjectTo|Disclosure|Framework:ESG,month,3,Quarterly
+ESG-10,Chiller refrigerant-leakage GHG must be disclosed,Disclosure,CLA-ESG-DISCLOSURE,N,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,,ST-CHILLER,ESG|Chiller|subjectTo|Disclosure|Framework:ESG,month,12,Annual
+ESG-11,Hazardous Waste Yard waste volumes must be disclosed,Disclosure,CLA-ESG-DISCLOSURE,N,1.0,STD-ESG-REF-DOC,ESG Environmental Disclosure,,ST-HAZARDOUS_WASTE_YARD,ESG|Hazardous Waste Yard|subjectTo|Disclosure|Framework:ESG,month,3,Quarterly

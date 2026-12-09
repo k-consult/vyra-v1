@@ -4,9 +4,15 @@ ST-ORGANIZATION,Organization,Organisation,The legal entity holding the instrumen
 ST-STP,STP,Asset,Sewage treatment plant,active
 ST-DG_SET,DG Set,Asset,Diesel generator set,active
 ST-BOILER,Boiler,Asset,Boiler,active
-ST-HAZARDOUS_WASTE_YARD,Hazardous Waste Yard,General,On-site hazardous waste storage yard,active
+ST-HAZARDOUS_WASTE_YARD,Hazardous Waste Yard,Asset,On-site hazardous waste storage yard,active
 ST-IT_ELECTRONIC_ASSET,IT/Electronic Asset,Asset,End-of-life electronic/IT equipment,active
 ST-UPS_BATTERY,UPS Battery,Asset,DG-set/UPS lead-acid or other battery,active
 ST-BIO_MEDICAL_WASTE_STORE,Bio-Medical Waste Store,Asset,On-site bio-medical waste storage point,active
 ST-AUTOCLAVE,Autoclave,Asset,On-site bio-medical waste autoclave,active
 ST-DEEP_BURIAL_PIT,Deep Burial Pit,General,On-site bio-medical waste deep burial pit,active
+ST-ETP,ETP,Asset,Effluent treatment plant,active
+ST-COMPRESSOR,Compressor,Asset,Air/refrigerant compressor,active
+ST-CHILLER,Chiller,Asset,Chiller unit,active
+ST-FIRE_SYSTEM,Fire System,Asset,Fire detection/suppression system,active
+ST-TRANSFORMER,Transformer,Asset,Electrical transformer,active
+ST-LIFTS_ELEVATOR,Lifts/Elevator,Asset,Lift or elevator,active

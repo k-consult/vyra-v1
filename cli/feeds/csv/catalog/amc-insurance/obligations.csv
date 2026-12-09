@@ -1,0 +1,22 @@
+id,name,obligationType,clauseId,mandatory,catalogVersion,sourceDocumentId,sourceAnchor,reportId,subjectTypeId,tags,frequencyUnit,frequencyInterval,cadenceRaw
+AMCI-01,Boiler must pass its annual statutory inspection,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-BOILER,AMC|Insurance|Framework:AMC-Insurance,month,12,Annual
+AMCI-02,Boiler AMC preventive maintenance must be performed,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-BOILER,AMC|Framework:AMC-Insurance,month,3,Quarterly
+AMCI-03,Boiler explosion insurance policy must stay valid (cert-backed),Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-BOILER,Insurance|Framework:AMC-Insurance,month,12,Annual
+AMCI-04,DG Set quarterly AMC service must be performed,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-DG_SET,AMC|Framework:AMC-Insurance,month,3,Quarterly
+AMCI-05,DG Set acoustic enclosure must be maintained,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-DG_SET,AMC|Framework:AMC-Insurance,month,3,Quarterly
+AMCI-06,DG Set fire/breakdown cover maintenance must be performed,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-DG_SET,AMC|Framework:AMC-Insurance,month,1,Monthly
+AMCI-07,STP AMC preventive maintenance must be performed,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-STP,AMC|Framework:AMC-Insurance,month,1,Monthly
+AMCI-08,STP breakdown cover must be maintained,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-STP,Insurance|Framework:AMC-Insurance,month,1,Monthly
+AMCI-09,ETP AMC preventive maintenance must be performed,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-ETP,AMC|Framework:AMC-Insurance,month,1,Monthly
+AMCI-10,Compressor AMC service must be performed,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-COMPRESSOR,AMC|Framework:AMC-Insurance,month,3,Quarterly
+AMCI-11,Compressor breakdown cover must be maintained,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-COMPRESSOR,Insurance|Framework:AMC-Insurance,month,3,Quarterly
+AMCI-12,Chiller AMC service must be performed,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-CHILLER,AMC|Framework:AMC-Insurance,month,3,Quarterly
+AMCI-13,Chiller breakdown cover must be maintained,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-CHILLER,Insurance|Framework:AMC-Insurance,month,3,Quarterly
+AMCI-14,Fire System extinguishers must be checked,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-FIRE_SYSTEM,AMC|Framework:AMC-Insurance,month,1,Monthly
+AMCI-15,Fire System insurance policy requires the system be kept maintained,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-FIRE_SYSTEM,Insurance|Framework:AMC-Insurance,month,1,Monthly
+AMCI-16,Fire System pumps/sprinklers AMC must be performed,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-FIRE_SYSTEM,AMC|Framework:AMC-Insurance,month,3,Quarterly
+AMCI-17,Transformer AMC/maintenance must be performed,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-TRANSFORMER,AMC|Framework:AMC-Insurance,month,3,Quarterly
+AMCI-18,Transformer breakdown/fire cover must be maintained,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-TRANSFORMER,Insurance|Framework:AMC-Insurance,month,3,Quarterly
+AMCI-19,Lift/Elevator must pass its statutory inspection,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-LIFTS_ELEVATOR,Insurance|Framework:AMC-Insurance,month,12,Annual
+AMCI-20,Lift/Elevator AMC preventive maintenance must be performed,Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-LIFTS_ELEVATOR,AMC|Framework:AMC-Insurance,month,1,Monthly
+AMCI-21,Lift/Elevator third-party liability cover must stay valid (cert-backed),Vendor,CLA-AMC-CADENCE,N,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,,ST-LIFTS_ELEVATOR,Insurance|Framework:AMC-Insurance,month,12,Annual

@@ -1,0 +1,2 @@
+id,name,controlType,description,complianceAreaId,riskId,obligationId,clauseId,standardId,regulationId,authorityId,tags
+CTRL-FIRE-01,Fire System — NOC & System Maintenance Audit,Detective,Valid Fire NOC must be held and the fire-fighting system maintained in working order,CA-002,,FIRE-01,CLA-REG-002,,REG-002,AUTH-002,Fire|Detective|Framework:CPCB

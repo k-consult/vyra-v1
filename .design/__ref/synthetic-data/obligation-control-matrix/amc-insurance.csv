@@ -1,0 +1,22 @@
+ASSET_TYPE,OBLIGATION,CONTROL,CADENCE
+Boiler,Annual boiler inspection,Statutory inspection + certificate,Annual
+Boiler,AMC preventive maintenance,AMC visit + service report,Quarterly
+Boiler,Boiler explosion policy - cert valid,Same inspection cert (reused),Annual
+DG Set,Quarterly AMC service,AMC visit,Quarterly
+DG Set,Acoustic enclosure maintained,Same AMC visit + enclosure check,Quarterly
+DG Set,Fire/breakdown - maintenance,AMC + fire extinguisher check,Monthly
+STP,AMC preventive maintenance,AMC visit,Monthly
+STP,Breakdown cover,Same AMC visit (reused),Monthly
+ETP,AMC preventive maintenance,AMC visit,Monthly
+Compressor,AMC service,AMC visit,Quarterly
+Compressor,Breakdown cover,Same AMC visit,Quarterly
+Chiller,AMC service,AMC visit,Quarterly
+Chiller,Breakdown cover,Same AMC visit,Quarterly
+Fire System,Monthly extinguisher check,Extinguisher inspection,Monthly
+Fire System,Fire policy - system maintained,Same inspection (reused),Monthly
+Fire System,AMC - pumps/sprinklers,AMC visit,Quarterly
+Transformer,AMC/maintenance,AMC visit + oil test,Quarterly
+Transformer,Breakdown/fire cover,Same AMC visit,Quarterly
+Lifts/Elevator,Statutory lift inspection,Inspection + licence,Annual
+Lifts/Elevator,AMC preventive maintenance,AMC visit,Monthly
+Lifts/Elevator,Third-party liability - cert valid,Same inspection cert (reused),Annual

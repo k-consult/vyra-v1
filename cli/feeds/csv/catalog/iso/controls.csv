@@ -1,0 +1,18 @@
+id,name,controlType,description,complianceAreaId,riskId,obligationId,clauseId,standardId,regulationId,authorityId,tags
+CTRL-ISO-01,Boiler — Aspect Register + Emission Test (reused),Detective,Boiler environmental aspects must be evaluated,CA-008,,ISO-01,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO
+CTRL-ISO-02,Boiler — Legal Register Update,Preventive,Boiler legal/compliance register must be kept current,CA-008,,ISO-02,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Preventive|Framework:ISO
+CTRL-ISO-03,DG Set — Aspect Register + Emission Test (reused),Detective,DG Set environmental aspects must be controlled,CA-008,,ISO-03,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO
+CTRL-ISO-04,DG Set — Used-Oil Manifest (reused),Detective,DG Set used-oil waste aspect must be controlled,CA-008,,ISO-04,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO
+CTRL-ISO-05,STP — Aspect Register + Water Test (reused),Detective,STP environmental aspects must be controlled,CA-008,,ISO-05,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO
+CTRL-ISO-06,STP — SOP + Training Record,Preventive,STP operational control must be documented,CA-008,,ISO-06,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Preventive|Framework:ISO
+CTRL-ISO-07,ETP — Aspect Register + Effluent Test (reused),Detective,ETP environmental aspects must be controlled,CA-008,,ISO-07,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO
+CTRL-ISO-08,ETP — Mock Drill Record,Detective,ETP emergency preparedness must be demonstrated,CA-003,,ISO-08,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO
+CTRL-ISO-09,Compressor — Aspect Register,Preventive,Compressor environmental aspects (noise/oil) must be evaluated,CA-008,,ISO-09,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Preventive|Framework:ISO
+CTRL-ISO-10,Compressor — Noise Measurement,Detective,Compressor noise levels must be monitored,CA-008,,ISO-10,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO
+CTRL-ISO-11,Chiller — Aspect Register + Leak Check,Detective,Chiller environmental aspects (refrigerant) must be evaluated,CA-008,,ISO-11,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO
+CTRL-ISO-12,Chiller — Leak Detection Log,Detective,Chiller refrigerant leaks must be monitored,CA-008,,ISO-12,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO
+CTRL-ISO-13,Fire System — Mock Drill + SOP,Preventive,Fire System emergency preparedness must be demonstrated,CA-003,,ISO-13,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Preventive|Framework:ISO
+CTRL-ISO-14,Fire System — Legal Register Update,Preventive,Fire System legal/compliance register (Fire Act) must be kept current,CA-008,,ISO-14,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Preventive|Framework:ISO
+CTRL-ISO-15,Transformer — Aspect Register + Oil Test,Detective,Transformer environmental aspects (oil/PCB) must be evaluated,CA-008,,ISO-15,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO
+CTRL-ISO-16,Hazardous Waste Yard — Aspect Register + Manifest (reused),Detective,Hazardous Waste Yard environmental aspects must be evaluated,CA-008,,ISO-16,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO
+CTRL-ISO-17,Hazardous Waste Yard — Spill Drill Record,Detective,Hazardous Waste Yard emergency preparedness (spill) must be demonstrated,CA-003,,ISO-17,CLA-ISO14001-ASPECTS,STD-002,,,ISO|Detective|Framework:ISO

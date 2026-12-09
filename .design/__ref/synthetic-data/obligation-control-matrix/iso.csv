@@ -1,0 +1,18 @@
+ASSET_TYPE,OBLIGATION,CONTROL,CADENCE
+Boiler,Env. aspects evaluated,Aspect register + same emission test,Annual
+Boiler,Legal register updated,Update legal register,Quarterly
+DG Set,Env. aspects controlled,Aspect register + same emission test,Annual
+DG Set,Waste aspect - used oil,Same manifest (reused),Annual
+STP,Env. aspects controlled,Aspect register + same water test,Annual
+STP,Operational control documented,SOP + training record,Annual
+ETP,Env. aspects controlled,Aspect register + same effluent test,Annual
+ETP,Emergency preparedness,Mock drill record,Annual
+Compressor,Env. aspects - noise/oil,Aspect register,Annual
+Compressor,Noise monitoring,Noise measurement,Quarterly
+Chiller,Env. aspects - refrigerant,Aspect register + leak check,Annual
+Chiller,Refrigerant leak monitoring,Leak detection log,Quarterly
+Fire System,Emergency preparedness,Mock drill + SOP,Annual
+Fire System,Legal register - Fire Act,Update legal register,Quarterly
+Transformer,Env. aspects - oil/PCB,Aspect register + oil test,Annual
+Hazardous Waste Yard,Env. aspects - hazardous waste,Aspect register + same manifest,Annual
+Hazardous Waste Yard,Emergency preparedness,Spill drill record,Annual

@@ -1,0 +1,2 @@
+id,name,clauseRef,text,regulationId,standardId,catalogVersion,sourceDocumentId,sourceAnchor,tags
+CLA-AMC-CADENCE,Vendor AMC / Insurer Cadence (generic),Vendor AMC / Insurer Cadence,"Placeholder clause representing generic recurring vendor-AMC maintenance and insurer-driven inspection/certification cadence — not sourced from any statute or certification body. See control-matrix-plan.md D1/D2.",,STD-AMC-REF,1.0,STD-AMC-REF-DOC,Vendor AMC / Insurer Cadence,AMC|Insurance|STD-AMC-REF
