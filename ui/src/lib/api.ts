@@ -160,6 +160,10 @@ export const catalog = {
     jurisdictions:   (opts?: ReqOpts) => get<{ jurisdictions: any[] }>('/catalog/jurisdictions', opts),
     complianceAreas: (opts?: ReqOpts) => get<{ complianceAreas: any[] }>('/catalog/compliance-areas', opts),
     subjectTypes:    (includeRetired?: boolean, opts?: ReqOpts) => get<{ subjectTypes: any[] }>(`/catalog/subject-types${includeRetired ? '?includeRetired=true' : ''}`, opts),
+    // Obligation Control Matrix (control-matrix-plan.md §5/§6) — global-catalog-only,
+    // same central:true as the SubjectType registry calls above; there is no
+    // tenant-scoped variant of this screen.
+    obligationControlMatrix: () => get<{ matrix: ObligationControlMatrixRow[] }>('/catalog/obligation-control-matrix', { central: true }),
     // SubjectType is Vyra-Central-only reference data (subtype-registry-plan.md
     // decision 1) — these always force `central: true`, regardless of whichever
     // tenant is active elsewhere in the app, same invariant `syncStatus`/`regulations`
@@ -188,6 +192,19 @@ export type SubjectTypeUsage = {
     obligationIds: string[];
     assetCount: number;
     assetsByTenant: { tenantId: string; assetCount: number }[];
+};
+
+export type ObligationControlMatrixCell = {
+    obligationId: string;
+    obligationName: string;
+    cadence: { unit: string | null; interval: string | null; raw: string | null };
+    controls: { controlId: string; controlName: string; reused: boolean }[];
+};
+
+export type ObligationControlMatrixRow = {
+    subjectTypeId: string;
+    subjectTypeName: string;
+    cells: Record<string, ObligationControlMatrixCell[]>;
 };
 
 export type ProposeContractInput = {

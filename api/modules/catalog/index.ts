@@ -21,6 +21,7 @@ import {
     listReportSubmissions,
     proposeReportSubmission,
     acknowledgeReportSubmission,
+    getObligationControlMatrix,
 } from './repo';
 import * as spec from './spec';
 
@@ -88,6 +89,12 @@ const catalog: any = async (fastify: FastifyInstance) => {
 
     fastify.get('/compliance-areas', async (_req, reply) => {
         reply.send({ complianceAreas: await listComplianceAreas() });
+    });
+
+    // Asset-Type x Framework matrix (control-matrix-plan.md §5) — read-only in
+    // iteration 1; upload lands in a later iteration.
+    fastify.get('/obligation-control-matrix', async (_req, reply) => {
+        reply.send({ matrix: await getObligationControlMatrix() });
     });
 
     fastify.get('/subject-types', async (req: any, reply) => {

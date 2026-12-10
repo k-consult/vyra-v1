@@ -91,6 +91,36 @@ export const reactivateRiskAndAiTriggeredTasks = async (): Promise<{ riskTrigger
     return { riskTriggered: Number(riskRow?.reactivated ?? 0), aiTriggered: Number(aiRow?.reactivated ?? 0) };
 };
 
+// Central-tier catalog correlation (control-matrix-plan.md §4/D3) — admin-curated
+// catalog data, same no-Decision-gate precedent as the SubjectType registry: one
+// actor (the agent, confirmed by construction via the confidence threshold in
+// correlation-intelligence), nothing for a human to check against. Adds a *second*
+// IMPLEMENTS edge from an already-existing Control to another framework's Obligation;
+// never creates a duplicate Control. Provenance lives on the edge itself, since there
+// is no Decision node for this job to hang it off.
+export const writeCorrelationEdge = async (
+    controlId: string,
+    obligationId: string,
+    meta: { confidence: number; rationale: string; agentId: string }
+): Promise<void> => {
+    const cypher = `
+        MATCH (c:Control {id: $controlId})
+        MATCH (o:Obligation {id: $obligationId})
+        MERGE (c)-[r:IMPLEMENTS]->(o)
+        SET r.origin = 'agent-correlated',
+            r.confidence = $confidence,
+            r.rationale = $rationale,
+            r.agentId = $agentId,
+            r.correlatedAt = datetime()
+    `;
+    try {
+        await db().exec(cypher, { controlId, obligationId, ...meta });
+    } catch (err: any) {
+        log.error('graph-write: writeCorrelationEdge failed', err.message);
+        throw err;
+    }
+};
+
 export const writeFinding = async (finding: { id: string; title: string; severity: string; controlId: string }): Promise<void> => {
     const cypher = `
         MERGE (f:Finding {id: $id})

@@ -169,6 +169,55 @@ export const fetchAssetSubjectTypes = async () => {
     return rows.map((r: any) => r.subjectType).filter(Boolean);
 };
 
+export interface CorrelationCandidate {
+    subjectTypeId: string;
+    subjectTypeName: string;
+    obligationAId: string;
+    obligationAText: string;
+    controlAId: string;
+    controlAName: string;
+    controlADescription: string;
+    frameworkA: string;
+    obligationBId: string;
+    obligationBText: string;
+    controlBId: string;
+    controlBName: string;
+    controlBDescription: string;
+    frameworkB: string;
+}
+
+// Candidate pairs for correlation-intelligence (control-matrix-plan.md §4): two
+// Obligations bound to the same SubjectType, sourced from two different frameworks
+// (the Framework:<X> tag — control-matrix-plan.md D6), whose Controls aren't already
+// cross-linked. o1.id < o2.id keeps each unordered pair to one row. Idempotency is
+// implicit, not a separate guard: once a pair is confirmed, the new IMPLEMENTS edge
+// removes it from this result set on the next run (same shape as every other
+// fetcher's "not already resolved" filter in this file) — an unconfirmed pair simply
+// reappears and is re-reasoned, which is an accepted cost at this data volume, not a
+// gap (no Decision node exists for this job to guard against re-observation with,
+// per control-matrix-plan.md D3's no-Decision-gate design).
+export const fetchCorrelationCandidates = async (): Promise<CorrelationCandidate[]> => {
+    const cypher = `
+        MATCH (o1:Obligation)-[:BINDS_TO_TYPE]->(st:SubjectType)<-[:BINDS_TO_TYPE]-(o2:Obligation)
+        WHERE o1.id < o2.id
+        MATCH (c1:Control)-[:IMPLEMENTS]->(o1)
+        MATCH (c2:Control)-[:IMPLEMENTS]->(o2)
+        WHERE NOT (c1)-[:IMPLEMENTS]->(o2) AND NOT (c2)-[:IMPLEMENTS]->(o1)
+        WITH st, o1, o2, c1, c2,
+             [t IN o1.tags WHERE t STARTS WITH 'Framework:'][0] AS fw1,
+             [t IN o2.tags WHERE t STARTS WITH 'Framework:'][0] AS fw2
+        WHERE fw1 IS NOT NULL AND fw2 IS NOT NULL AND fw1 <> fw2
+        RETURN st.id AS subjectTypeId, st.name AS subjectTypeName,
+               o1.id AS obligationAId, o1.name AS obligationAText,
+               c1.id AS controlAId, c1.name AS controlAName, c1.description AS controlADescription, fw1 AS frameworkA,
+               o2.id AS obligationBId, o2.name AS obligationBText,
+               c2.id AS controlBId, c2.name AS controlBName, c2.description AS controlBDescription, fw2 AS frameworkB
+    `;
+    const raw: any = await db().fetch(cypher, {});
+    const rows = Array.isArray(raw) ? raw : [raw];
+    return rows.filter((r: any) => r?.subjectTypeId);
+};
+
 export const traceForward = async (regulationId: string) => {
     const cypher = `
         MATCH path = (:Regulation {id: $id})<-[:BELONGS_TO]-(:Clause)<-[:DEFINED_BY]-(:Obligation)<-[:IMPLEMENTS]-(:Control)

@@ -1,15 +1,26 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, RefreshCw, BookOpen, History, ShieldAlert, Plus, Share2, CalendarDays, Inbox } from 'lucide-react';
+import { AlertTriangle, RefreshCw, BookOpen, History, ShieldAlert, Plus, Share2, CalendarDays, Inbox, LayoutGrid, Recycle } from 'lucide-react';
 import { catalog, tenants } from '@/lib/api';
+import type { ObligationControlMatrixRow } from '@/lib/api';
 import { getActiveTenant } from '@/lib/active-tenant';
 import { PropRow } from '@/features/landscape/landscape';
 import { formatValue } from '@/features/validation/display';
 import { PageHeader } from '@/components/page-header';
 import { CalendarView } from '@/features/calendar/calendar';
 
-type View = 'regulations' | 'obligations' | 'classifications' | 'graph' | 'calendar';
+type View = 'regulations' | 'obligations' | 'classifications' | 'obligation-control-matrix' | 'graph' | 'calendar';
+
+// Fixed column order + display labels — control-matrix-plan.md D6's Framework:<X>
+// tag is the grouping key; the matrix only ever has these four columns regardless
+// of which rows the live data happens to populate, same as the PDF's own layout.
+const MATRIX_FRAMEWORKS: { key: string; label: string }[] = [
+    { key: 'Framework:CPCB', label: 'CPCB' },
+    { key: 'Framework:ISO', label: 'ISO' },
+    { key: 'Framework:ESG', label: 'ESG' },
+    { key: 'Framework:AMC-Insurance', label: 'AMC / Insurance' },
+];
 
 function EmptyState({ label }: { label: string }) {
     return (
@@ -604,6 +615,81 @@ function ClassificationsPanel({ subjectTypes, facet, includeRetired, onIncludeRe
     );
 }
 
+// ── Obligation Control Matrix view (control-matrix-plan.md §6, iteration 1: display only) ──
+
+function MatrixCellContent({ cell }: { cell: ObligationControlMatrixRow['cells'][string][number] }) {
+    return (
+        <div className="rounded border border-zinc-800/80 bg-zinc-950/40 px-2 py-1.5 flex flex-col gap-1">
+            <p className="text-[11px] text-zinc-300 leading-snug">{cell.obligationName}</p>
+            {cell.cadence.raw && (
+                <p className="text-[9px] text-zinc-600">[{cell.cadence.raw}]</p>
+            )}
+            <div className="flex flex-col gap-0.5">
+                {cell.controls.map(c => (
+                    <div key={c.controlId} className="flex items-center gap-1 text-[10px] text-emerald-500/90">
+                        {c.reused && <Recycle size={9} className="text-sky-500 shrink-0" />}
+                        <span className="truncate">{c.controlName}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+function ObligationControlMatrixView({ matrix, loading, error }: { matrix: ObligationControlMatrixRow[]; loading: boolean; error: boolean }) {
+    if (loading) return <div className="flex-1 flex items-center justify-center text-xs text-zinc-600">Loading matrix…</div>;
+    if (error) return <EmptyState label="Could not load the obligation control matrix." />;
+    if (!matrix.length) return <EmptyState label="No asset-type obligations/controls are mapped yet." />;
+
+    return (
+        <div className="flex-1 min-w-0 overflow-auto px-6 py-4">
+            <div className="flex items-center gap-1.5 mb-3 text-[10px] text-zinc-600">
+                <Recycle size={10} className="text-sky-500" />
+                <span>control reused from another framework via correlation-intelligence</span>
+            </div>
+            <div className="overflow-auto rounded-lg border border-zinc-800">
+                <table className="w-full border-collapse text-left">
+                    <thead>
+                        <tr className="bg-zinc-900">
+                            <th className="sticky left-0 bg-zinc-900 px-3 py-2 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider border-b border-zinc-800 min-w-[140px]">
+                                Asset Type
+                            </th>
+                            {MATRIX_FRAMEWORKS.map(f => (
+                                <th key={f.key} className="px-3 py-2 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider border-b border-l border-zinc-800 min-w-[220px]">
+                                    {f.label}
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {matrix.map(row => (
+                            <tr key={row.subjectTypeId} className="align-top">
+                                <td className="sticky left-0 bg-zinc-950 px-3 py-2 text-xs text-zinc-200 font-medium border-b border-zinc-800/80">
+                                    {row.subjectTypeName}
+                                </td>
+                                {MATRIX_FRAMEWORKS.map(f => {
+                                    const cells = row.cells[f.key] ?? [];
+                                    return (
+                                        <td key={f.key} className="px-2 py-2 border-b border-l border-zinc-800/80 align-top">
+                                            {cells.length === 0 ? (
+                                                <span className="text-zinc-700 text-xs px-1">—</span>
+                                            ) : (
+                                                <div className="flex flex-col gap-1.5">
+                                                    {cells.map(cell => <MatrixCellContent key={cell.obligationId} cell={cell} />)}
+                                                </div>
+                                            )}
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
+
 // ── Root view ─────────────────────────────────────────────────────────────────
 
 // tenantScoped unset (default) is the global Control-Plane /catalog screen — it
@@ -648,6 +734,10 @@ export function CatalogView({ tenantScoped = false }: { tenantScoped?: boolean }
     const [lastSyncedAt, setLastSyncedAt] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
+
+    const [matrix, setMatrix] = useState<ObligationControlMatrixRow[]>([]);
+    const [matrixLoading, setMatrixLoading] = useState(false);
+    const [matrixError, setMatrixError] = useState(false);
 
     const load = () => {
         setLoading(true);
@@ -697,6 +787,18 @@ export function CatalogView({ tenantScoped = false }: { tenantScoped?: boolean }
     };
 
     useEffect(load, [currentOnly, uncontrolledOnly, includeRetiredClassifications]);
+
+    // Lazy, on-demand — this payload is a separate, heavier read than the rest of
+    // `load()`'s Promise.all and isn't needed unless the tab is actually open.
+    useEffect(() => {
+        if (view !== 'obligation-control-matrix' || matrix.length || matrixLoading) return;
+        setMatrixLoading(true);
+        setMatrixError(false);
+        catalog.obligationControlMatrix()
+            .then(r => setMatrix(r.matrix ?? []))
+            .catch(() => setMatrixError(true))
+            .finally(() => setMatrixLoading(false));
+    }, [view]);
 
     // The selected regulation (and its chain/history) can fall outside the Authority
     // facet's new result set the moment it changes — clearing the selection here is
@@ -967,7 +1069,9 @@ export function CatalogView({ tenantScoped = false }: { tenantScoped?: boolean }
 
             <PageHeader icon={BookOpen} iconClassName="text-emerald-400" title="Catalog" subtitle="Regulation → Clause → Obligation → Control">
                 <div className="flex items-center gap-1 rounded-md border border-zinc-800 p-0.5">
-                    {((tenantScoped ? ['regulations', 'obligations', 'graph', 'calendar'] : ['regulations', 'obligations', 'classifications', 'graph', 'calendar']) as View[]).map(v => (
+                    {((tenantScoped
+                        ? ['regulations', 'obligations', 'graph', 'calendar']
+                        : ['regulations', 'obligations', 'classifications', 'obligation-control-matrix', 'graph', 'calendar']) as View[]).map(v => (
                         <button
                             key={v}
                             onClick={() => setView(v)}
@@ -975,7 +1079,8 @@ export function CatalogView({ tenantScoped = false }: { tenantScoped?: boolean }
                         >
                             {v === 'graph' && <Share2 size={11} />}
                             {v === 'calendar' && <CalendarDays size={11} />}
-                            {v}
+                            {v === 'obligation-control-matrix' && <LayoutGrid size={11} />}
+                            {v === 'obligation-control-matrix' ? 'matrix' : v}
                         </button>
                     ))}
                 </div>
@@ -1077,6 +1182,11 @@ export function CatalogView({ tenantScoped = false }: { tenantScoped?: boolean }
                                 uncontrolled only
                             </label>
                         </>
+                    ) : view === 'obligation-control-matrix' ? (
+                        <p className="text-[11px] text-zinc-600 leading-relaxed">
+                            Asset type × framework. A control badged <Recycle size={9} className="inline text-sky-500" /> is reused
+                            from another framework via correlation-intelligence, not re-created per framework.
+                        </p>
                     ) : (
                         <>
                             <label className="flex items-center gap-2 text-xs text-zinc-400">
@@ -1147,6 +1257,8 @@ export function CatalogView({ tenantScoped = false }: { tenantScoped?: boolean }
                             </div>
                         )}
                     </>
+                ) : view === 'obligation-control-matrix' ? (
+                    <ObligationControlMatrixView matrix={matrix} loading={matrixLoading} error={matrixError} />
                 ) : view === 'classifications' ? (
                     <div className="flex-1 min-w-0 overflow-auto px-6 py-4">
                         <ClassificationsPanel

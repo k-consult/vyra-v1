@@ -1,3 +1,4 @@
+import * as R from 'ramda';
 import { DB } from '../../../lib/graph-db';
 import { config } from '../../../lib/config';
 import * as domain from './domain';
@@ -482,4 +483,53 @@ export const acknowledgeReportSubmission = async (id: string) => {
     const row = Array.isArray(raw) ? raw[0] : raw;
     if (!row?.reportSubmission) throw new Error(`ReportSubmission not found: ${id}`);
     return row.reportSubmission;
+};
+
+// Asset-Type x Framework matrix (control-matrix-plan.md §5) — the Framework:<X> tag
+// (D6) groups by matrix column independently of which board/authority actually wrote
+// the Obligation, so Fire System's content (authored under the `fire` board, not
+// `cpcb`) still lands in the CPCB column. One row per Obligation-Control pair;
+// r.origin = 'agent-correlated' marks a Control reused from another framework via
+// correlation-intelligence (§4) rather than the Obligation's own ingestion-time Control.
+const MATRIX_ROWS = `
+    MATCH (o:Obligation)-[:BINDS_TO_TYPE]->(st:SubjectType {bindsAt: 'Asset'})
+    MATCH (c:Control)-[r:IMPLEMENTS]->(o)
+    WITH st, o, c, r, [t IN o.tags WHERE t STARTS WITH 'Framework:'][0] AS framework
+    WHERE framework IS NOT NULL
+    RETURN st.id AS subjectTypeId, st.name AS subjectTypeName, framework AS framework,
+           o.id AS obligationId, o.name AS obligationName,
+           o.frequencyUnit AS cadenceUnit, o.frequencyInterval AS cadenceInterval, o.cadenceRaw AS cadenceRaw,
+           c.id AS controlId, c.name AS controlName, r.origin AS controlOrigin
+    ORDER BY st.name, framework, o.name, c.name
+`;
+
+export const getObligationControlMatrix = async () => {
+    const raw: any = await db().fetch(MATRIX_ROWS, {});
+    const rows = Array.isArray(raw) ? raw : [raw];
+
+    const toCell = (obligationRows: any[]) => ({
+        obligationId: obligationRows[0].obligationId,
+        obligationName: obligationRows[0].obligationName,
+        cadence: {
+            unit: obligationRows[0].cadenceUnit,
+            interval: obligationRows[0].cadenceInterval,
+            raw: obligationRows[0].cadenceRaw,
+        },
+        controls: obligationRows.map((r: any) => ({
+            controlId: r.controlId,
+            controlName: r.controlName,
+            reused: r.controlOrigin === 'agent-correlated',
+        })),
+    });
+
+    const toFrameworkCells = (frameworkRows: any[]) =>
+        R.values(R.mapObjIndexed(toCell, R.groupBy((r: any) => r.obligationId, frameworkRows)));
+
+    const toRow = (subjectTypeRows: any[]) => ({
+        subjectTypeId: subjectTypeRows[0].subjectTypeId,
+        subjectTypeName: subjectTypeRows[0].subjectTypeName,
+        cells: R.mapObjIndexed(toFrameworkCells, R.groupBy((r: any) => r.framework, subjectTypeRows)),
+    });
+
+    return R.values(R.mapObjIndexed(toRow, R.groupBy((r: any) => r.subjectTypeId, rows)));
 };
