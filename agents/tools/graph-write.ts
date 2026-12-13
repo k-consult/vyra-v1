@@ -125,24 +125,39 @@ export const writeCorrelationEdge = async (
 // TenantBlueprint's singleton — tracking correlation-intelligence's own idle/running
 // state so it can never overlap itself, regardless of which of its two triggers
 // (ingest.sh step 3, or the Matrix UI's Correlate button via a spawned API child
-// process) fired it (control-matrix-plan.md §4). The WHERE r.status <> 'running'
-// makes acquisition atomic within one Cypher write transaction — two near-
-// simultaneous callers can both pass an earlier optimistic read, but only one will
-// ever see acquired:true here, which is the actual mutual-exclusion guarantee; any
-// API-side pre-check is just a faster-failing UX nicety on top of this.
+// process) fired it (control-matrix-plan.md §4). The (r.status <> 'running' OR
+// staleness) condition makes acquisition atomic within one Cypher write transaction
+// — two near-simultaneous callers can both pass an earlier optimistic read, but only
+// one will ever see acquired:true here, which is the actual mutual-exclusion
+// guarantee; any API-side pre-check is just a faster-failing UX nicety on top of
+// this. STALE_AFTER recovers from a run that died without reaching its own finally
+// block (killed process, crash) — real runs finish in minutes at current data
+// volumes, so 30 minutes "still running" is a wedged lock, not a slow one; caught
+// live on 2026-12-13 when a run genuinely took longer than expected and a second
+// trigger correctly deferred, surfacing that there was no way out if one ever truly
+// got stuck. Returns the pre-existing startedAt even on failure so a caller can log
+// *when* the holder started, not just that one exists.
+const STALE_AFTER = 'PT30M';
+
 const BEGIN_CORRELATION_RUN = `
     MERGE (r:CorrelationRun {id: 'default'})
     ON CREATE SET r.status = 'idle'
-    WITH r
-    WHERE r.status <> 'running'
-    SET r.status = 'running', r.startedAt = datetime(), r.completedAt = null
-    RETURN true AS acquired
+    WITH r, (r.status <> 'running' OR r.startedAt < datetime() - duration($staleAfter)) AS canAcquire
+    SET r.status = CASE WHEN canAcquire THEN 'running' ELSE r.status END,
+        r.startedAt = CASE WHEN canAcquire THEN datetime() ELSE r.startedAt END,
+        r.completedAt = CASE WHEN canAcquire THEN null ELSE r.completedAt END
+    RETURN canAcquire AS acquired, toString(r.startedAt) AS startedAt
 `;
 
-export const beginCorrelationRun = async (): Promise<boolean> => {
-    const raw: any = await db().exec(BEGIN_CORRELATION_RUN, {});
-    const rows = Array.isArray(raw) ? raw : [raw];
-    return Boolean(rows[0]?.acquired);
+export interface BeginCorrelationRunResult {
+    acquired: boolean;
+    startedAt: string | null;
+}
+
+export const beginCorrelationRun = async (): Promise<BeginCorrelationRunResult> => {
+    const raw: any = await db().exec(BEGIN_CORRELATION_RUN, { staleAfter: STALE_AFTER });
+    const row = Array.isArray(raw) ? raw[0] : raw;
+    return { acquired: Boolean(row?.acquired), startedAt: row?.startedAt ?? null };
 };
 
 const END_CORRELATION_RUN = `

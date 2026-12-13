@@ -37,6 +37,15 @@ const FRAMEWORK_PRIORITY: Record<string, number> = {
 };
 const priorityOf = (framework: string): number => R.defaultTo(99, FRAMEWORK_PRIORITY[framework]);
 
+// --wait mode (ingest.sh only — control-matrix-plan.md §4b) polls for the lock
+// instead of skipping, so a sync's freshly-ingested data is guaranteed a
+// correlation pass rather than silently missing one because something else
+// happened to hold the lock at that moment. Bounded past STALE_AFTER
+// (graph-write.ts) so a genuinely wedged lock can't hang ingest.sh forever —
+// staleness recovery kicks in on this same poll loop's next attempt.
+const WAIT_POLL_MS = 15_000;
+const WAIT_TIMEOUT_MS = 35 * 60_000;
+
 interface CanonicalPair {
     controlId: string;
     obligationId: string;
@@ -49,18 +58,33 @@ const canonicalPairOf = (pair: CorrelationCandidate): CanonicalPair =>
         ? { controlId: pair.controlAId, obligationId: pair.obligationBId }
         : { controlId: pair.controlBId, obligationId: pair.obligationAId };
 
-export const run = async (): Promise<void> => {
+export const run = async (arg?: string): Promise<void> => {
     const ctx = defaultContext();
     ctx.agentId = 'correlation-intelligence-agent';
+    const waitForLock = arg === '--wait';
 
     // Two triggers exist for this agent — ingest.sh (once, after a full catalog
     // sync) and the Matrix UI's Correlate button (on demand, spawned by the API) —
     // and neither knows about the other. This lock is what actually prevents them
-    // from running concurrently; see graph-write.ts's beginCorrelationRun.
-    if (!(await beginCorrelationRun())) {
-        log.info(`[${ctx.agentId}] a correlation run is already in progress — skipping`);
+    // from running concurrently; see graph-write.ts's beginCorrelationRun. The
+    // button keeps the fast skip-on-conflict behavior (a human can just click
+    // again); ingest.sh passes --wait instead, since silently skipping its one
+    // correlation pass would leave this sync's new rows uncorrelated indefinitely.
+    let lock = await beginCorrelationRun();
+    if (!lock.acquired && waitForLock) {
+        const deadline = Date.now() + WAIT_TIMEOUT_MS;
+        while (!lock.acquired && Date.now() < deadline) {
+            log.info(`[${ctx.agentId}] correlation run already in progress (started ${lock.startedAt}) — waiting...`);
+            await new Promise(resolve => setTimeout(resolve, WAIT_POLL_MS));
+            lock = await beginCorrelationRun();
+        }
+    }
+    if (!lock.acquired) {
+        log.info(`[${ctx.agentId}] a correlation run is already in progress (started ${lock.startedAt}) — skipping`);
         return;
     }
+
+    log.info(`[${ctx.agentId}] acquired correlation lock — run starting`);
 
     let candidateCount = 0;
     let confirmedCount = 0;
@@ -119,5 +143,6 @@ export const run = async (): Promise<void> => {
         });
     } finally {
         await endCorrelationRun({ candidateCount, confirmedCount });
+        log.info(`[${ctx.agentId}] run complete — ${candidateCount} candidate pair(s), ${confirmedCount} confirmed`);
     }
 };

@@ -9,9 +9,12 @@ $TS cli/orchestration/catalog-sync.ts
 echo "==> [2/3] Backfill Asset->Control (COVERED_BY)..."
 $TS cli/scripts/backfill-asset-control.ts
 # Catalog-only, run once per full sync — not per-tenant (correlation-intelligence
-# reasons over the shared central catalog, not any one tenant's data). Self-guards
-# against overlap with an on-demand Matrix UI trigger via its own CorrelationRun
-# lock (control-matrix-plan.md §4), so running it here is always safe.
-echo "==> [3/3] Correlation ingest (cross-framework control reuse)..."
-$TS_AGENTS agents/index.ts correlation-intelligence
+# reasons over the shared central catalog, not any one tenant's data). --wait makes
+# this block on an existing run (e.g. a Matrix UI Correlate click) rather than skip
+# outright — a sync's freshly-ingested rows must get a correlation pass, not silently
+# miss one because the shared CorrelationRun lock (control-matrix-plan.md §4/§4b)
+# happened to be held by something else at this exact moment.
+echo "==> [3/3] Correlation ingest (cross-framework control reuse) — started $(date '+%H:%M:%S')..."
+$TS_AGENTS agents/index.ts correlation-intelligence --wait
+echo "==> [3/3] Correlation ingest complete — $(date '+%H:%M:%S')."
 echo "==> Ingestion complete."
