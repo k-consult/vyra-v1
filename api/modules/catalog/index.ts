@@ -22,6 +22,9 @@ import {
     proposeReportSubmission,
     acknowledgeReportSubmission,
     getObligationControlMatrix,
+    getCorrelationRunState,
+    getCorrelationPendingCount,
+    triggerCorrelationRun,
 } from './repo';
 import * as spec from './spec';
 
@@ -95,6 +98,25 @@ const catalog: any = async (fastify: FastifyInstance) => {
     // iteration 1; upload lands in a later iteration.
     fastify.get('/obligation-control-matrix', async (_req, reply) => {
         reply.send({ matrix: await getObligationControlMatrix() });
+    });
+
+    fastify.get('/correlation-status', async (_req, reply) => {
+        const [run, pendingCount] = await Promise.all([getCorrelationRunState(), getCorrelationPendingCount()]);
+        reply.send({ run, pendingCount });
+    });
+
+    // Fast-fail only — the real overlap guard is correlation-intelligence's own
+    // CorrelationRun lock (graph-write.ts), which is race-safe under a genuine tie;
+    // this check just avoids spawning a child process that's going to immediately
+    // no-op. 202, not 200/201 — triggerCorrelationRun() doesn't wait for the run to
+    // finish (control-matrix-plan.md §4).
+    fastify.post('/correlate', async (_req, reply) => {
+        const run = await getCorrelationRunState();
+        if (run.status === 'running') {
+            return reply.code(409).send({ error: 'A correlation run is already in progress', run });
+        }
+        triggerCorrelationRun();
+        reply.code(202).send({ started: true });
     });
 
     fastify.get('/subject-types', async (req: any, reply) => {

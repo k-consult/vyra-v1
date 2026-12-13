@@ -121,6 +121,42 @@ export const writeCorrelationEdge = async (
     }
 };
 
+// CorrelationRun — singleton run-state (id: 'default'), same idiom as
+// TenantBlueprint's singleton — tracking correlation-intelligence's own idle/running
+// state so it can never overlap itself, regardless of which of its two triggers
+// (ingest.sh step 3, or the Matrix UI's Correlate button via a spawned API child
+// process) fired it (control-matrix-plan.md §4). The WHERE r.status <> 'running'
+// makes acquisition atomic within one Cypher write transaction — two near-
+// simultaneous callers can both pass an earlier optimistic read, but only one will
+// ever see acquired:true here, which is the actual mutual-exclusion guarantee; any
+// API-side pre-check is just a faster-failing UX nicety on top of this.
+const BEGIN_CORRELATION_RUN = `
+    MERGE (r:CorrelationRun {id: 'default'})
+    ON CREATE SET r.status = 'idle'
+    WITH r
+    WHERE r.status <> 'running'
+    SET r.status = 'running', r.startedAt = datetime(), r.completedAt = null
+    RETURN true AS acquired
+`;
+
+export const beginCorrelationRun = async (): Promise<boolean> => {
+    const raw: any = await db().exec(BEGIN_CORRELATION_RUN, {});
+    const rows = Array.isArray(raw) ? raw : [raw];
+    return Boolean(rows[0]?.acquired);
+};
+
+const END_CORRELATION_RUN = `
+    MATCH (r:CorrelationRun {id: 'default'})
+    SET r.status = 'idle',
+        r.completedAt = datetime(),
+        r.lastCandidateCount = $candidateCount,
+        r.lastConfirmedCount = $confirmedCount
+`;
+
+export const endCorrelationRun = async (summary: { candidateCount: number; confirmedCount: number }): Promise<void> => {
+    await db().exec(END_CORRELATION_RUN, summary);
+};
+
 export const writeFinding = async (finding: { id: string; title: string; severity: string; controlId: string }): Promise<void> => {
     const cypher = `
         MERGE (f:Finding {id: $id})

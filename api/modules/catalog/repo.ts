@@ -1,6 +1,9 @@
 import * as R from 'ramda';
+import { spawn } from 'child_process';
+import * as path from 'path';
 import { DB } from '../../../lib/graph-db';
 import { config } from '../../../lib/config';
+import log from '../../../lib/log';
 import * as domain from './domain';
 import { listTenants } from '../tenants/repo';
 import { upsertSubjectTypeSeedRow } from './subject-type-seed';
@@ -532,4 +535,77 @@ export const getObligationControlMatrix = async () => {
     });
 
     return R.values(R.mapObjIndexed(toRow, R.groupBy((r: any) => r.subjectTypeId, rows)));
+};
+
+// Same cross-framework candidate-pair predicate as agents/tools/graph-read.ts's
+// fetchCorrelationCandidates, duplicated rather than imported — agents and api are
+// separate workspaces that never import each other's code (this file's existing
+// cross-workspace isolation convention). A plain count, not the full candidate
+// detail the agent needs to reason over each pair.
+const CORRELATION_PENDING_COUNT = `
+    MATCH (o1:Obligation)-[:BINDS_TO_TYPE]->(st:SubjectType)<-[:BINDS_TO_TYPE]-(o2:Obligation)
+    WHERE o1.id < o2.id
+    MATCH (c1:Control)-[:IMPLEMENTS]->(o1)
+    MATCH (c2:Control)-[:IMPLEMENTS]->(o2)
+    WHERE NOT (c1)-[:IMPLEMENTS]->(o2) AND NOT (c2)-[:IMPLEMENTS]->(o1)
+    WITH [t IN o1.tags WHERE t STARTS WITH 'Framework:'][0] AS fw1,
+         [t IN o2.tags WHERE t STARTS WITH 'Framework:'][0] AS fw2
+    WHERE fw1 IS NOT NULL AND fw2 IS NOT NULL AND fw1 <> fw2
+    RETURN count(*) AS pendingCount
+`;
+
+export const getCorrelationPendingCount = async (): Promise<number> => {
+    const raw: any = await db().fetch(CORRELATION_PENDING_COUNT, {});
+    const row = Array.isArray(raw) ? raw[0] : raw;
+    return Number(row?.pendingCount ?? 0);
+};
+
+const GET_CORRELATION_RUN_STATE = `
+    MATCH (r:CorrelationRun {id: 'default'})
+    RETURN properties(r) AS run
+`;
+
+export interface CorrelationRunState {
+    status: 'idle' | 'running';
+    startedAt: string | null;
+    completedAt: string | null;
+    lastCandidateCount: number | null;
+    lastConfirmedCount: number | null;
+}
+
+const DEFAULT_CORRELATION_RUN_STATE: CorrelationRunState = {
+    status: 'idle', startedAt: null, completedAt: null, lastCandidateCount: null, lastConfirmedCount: null,
+};
+
+// No row yet means correlation-intelligence has never run against this catalog —
+// "documented absence" (foundation.md §2) rendered as a real idle state, not an error.
+export const getCorrelationRunState = async (): Promise<CorrelationRunState> => {
+    const raw: any = await db().fetch(GET_CORRELATION_RUN_STATE, {});
+    const row = Array.isArray(raw) ? raw[0] : raw;
+    return row?.run ? { ...DEFAULT_CORRELATION_RUN_STATE, ...row.run } : DEFAULT_CORRELATION_RUN_STATE;
+};
+
+const REPO_ROOT = path.resolve(__dirname, '../../../');
+const AGENTS_TSCONFIG = path.join(REPO_ROOT, 'agents/tsconfig.json');
+const AGENTS_ENTRYPOINT = path.join(REPO_ROOT, 'agents/index.ts');
+const TS_NODE_BIN = path.join(REPO_ROOT, 'node_modules/.bin/ts-node');
+
+// Deliberately not api/modules/tenants/repo.ts's runScript — that helper awaits the
+// child process's exit (needed there, to report provisioning success/failure
+// synchronously). A correlation run reasons over every still-unlinked candidate
+// pair with the local LLM and can take minutes; awaiting it here would hold the
+// POST /catalog/correlate request open for that long. detached + unref lets the
+// child outlive this request; the Matrix UI learns completion by polling
+// GET /catalog/correlation-status instead, backed by the agent's own
+// CorrelationRun node (graph-write.ts's beginCorrelationRun/endCorrelationRun) —
+// the actual overlap guard, not this spawn call.
+export const triggerCorrelationRun = (): void => {
+    log.info('catalog.repo: spawning correlation-intelligence');
+    const child = spawn(TS_NODE_BIN, ['--project', AGENTS_TSCONFIG, AGENTS_ENTRYPOINT, 'correlation-intelligence'], {
+        cwd: REPO_ROOT,
+        env: process.env,
+        detached: true,
+        stdio: 'ignore',
+    });
+    child.unref();
 };

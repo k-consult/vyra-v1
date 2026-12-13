@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, RefreshCw, BookOpen, History, ShieldAlert, Plus, Share2, CalendarDays, Inbox, LayoutGrid, Recycle } from 'lucide-react';
 import { catalog, tenants } from '@/lib/api';
-import type { ObligationControlMatrixRow } from '@/lib/api';
+import type { ObligationControlMatrixRow, CorrelationRunState } from '@/lib/api';
 import { getActiveTenant } from '@/lib/active-tenant';
 import { PropRow } from '@/features/landscape/landscape';
 import { formatValue } from '@/features/validation/display';
@@ -636,16 +636,69 @@ function MatrixCellContent({ cell }: { cell: ObligationControlMatrixRow['cells']
     );
 }
 
-function ObligationControlMatrixView({ matrix, loading, error }: { matrix: ObligationControlMatrixRow[]; loading: boolean; error: boolean }) {
+// Top-right toolbar — "disabled not hidden" while a run is in progress (whether
+// this click started it or ingest.sh's own auto-trigger did; the backing state is
+// shared, so either source flips this button the same way). pendingCount is the
+// backlog this button would act on; 0 doesn't disable it — a new upload could
+// introduce fresh candidates at any time and re-running on an empty backlog is
+// harmless (the agent just observes 0 and exits).
+function CorrelateToolbar({ run, pendingCount, triggering, triggerError, onTrigger }: {
+    run: CorrelationRunState | null;
+    pendingCount: number | null;
+    triggering: boolean;
+    triggerError: string | null;
+    onTrigger: () => void;
+}) {
+    const running = run?.status === 'running';
+    const busy = running || triggering;
+    return (
+        <div className="flex items-center justify-end gap-3">
+            <span className="text-[10px] text-zinc-600 text-right">
+                {triggerError ? (
+                    <span className="text-amber-500">{triggerError}</span>
+                ) : (
+                    <>
+                        {pendingCount !== null && `${pendingCount} pair${pendingCount === 1 ? '' : 's'} not yet tried`}
+                        {run?.completedAt && !running && ` · last run ${formatValue(run.completedAt)}`}
+                    </>
+                )}
+            </span>
+            <button
+                onClick={onTrigger}
+                disabled={busy}
+                className="flex items-center gap-1.5 text-[11px] px-3 py-1.5 rounded bg-emerald-700 text-zinc-50 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+            >
+                <Recycle size={11} className={busy ? 'animate-spin' : ''} />
+                {busy ? 'Correlating…' : 'Correlate Obligations'}
+            </button>
+        </div>
+    );
+}
+
+function ObligationControlMatrixView({ matrix, loading, error, correlation }: {
+    matrix: ObligationControlMatrixRow[];
+    loading: boolean;
+    error: boolean;
+    correlation: {
+        run: CorrelationRunState | null;
+        pendingCount: number | null;
+        triggering: boolean;
+        triggerError: string | null;
+        onTrigger: () => void;
+    };
+}) {
     if (loading) return <div className="flex-1 flex items-center justify-center text-xs text-zinc-600">Loading matrix…</div>;
     if (error) return <EmptyState label="Could not load the obligation control matrix." />;
     if (!matrix.length) return <EmptyState label="No asset-type obligations/controls are mapped yet." />;
 
     return (
         <div className="flex-1 min-w-0 overflow-auto px-6 py-4">
-            <div className="flex items-center gap-1.5 mb-3 text-[10px] text-zinc-600">
-                <Recycle size={10} className="text-sky-500" />
-                <span>control reused from another framework via correlation-intelligence</span>
+            <div className="flex items-center justify-between gap-3 mb-3">
+                <div className="flex items-center gap-1.5 text-[10px] text-zinc-600">
+                    <Recycle size={10} className="text-sky-500" />
+                    <span>control reused from another framework via correlation-intelligence</span>
+                </div>
+                <CorrelateToolbar {...correlation} />
             </div>
             <div className="overflow-auto rounded-lg border border-zinc-800">
                 <table className="w-full border-collapse text-left">
@@ -739,6 +792,11 @@ export function CatalogView({ tenantScoped = false }: { tenantScoped?: boolean }
     const [matrixLoading, setMatrixLoading] = useState(false);
     const [matrixError, setMatrixError] = useState(false);
 
+    const [correlationRun, setCorrelationRun] = useState<CorrelationRunState | null>(null);
+    const [correlationPending, setCorrelationPending] = useState<number | null>(null);
+    const [triggeringCorrelation, setTriggeringCorrelation] = useState(false);
+    const [correlationTriggerError, setCorrelationTriggerError] = useState<string | null>(null);
+
     const load = () => {
         setLoading(true);
         setError(false);
@@ -799,6 +857,67 @@ export function CatalogView({ tenantScoped = false }: { tenantScoped?: boolean }
             .catch(() => setMatrixError(true))
             .finally(() => setMatrixLoading(false));
     }, [view]);
+
+    const loadCorrelationStatus = () => {
+        catalog.correlationStatus()
+            .then(r => { setCorrelationRun(r.run); setCorrelationPending(r.pendingCount); })
+            .catch(() => {});
+    };
+
+    // Fetch once on tab open — covers a run already in progress (ingest.sh's
+    // auto-trigger, or a previous click) so the button opens in the right state.
+    useEffect(() => {
+        if (view !== 'obligation-control-matrix') return;
+        loadCorrelationStatus();
+    }, [view]);
+
+    // Poll only while a run is actually in flight — stops itself the moment status
+    // flips back to idle (the effect re-runs on correlationRun?.status changing and
+    // the condition below no longer holds), at which point refresh the matrix too
+    // so newly-written correlation edges show up without a manual reload.
+    useEffect(() => {
+        if (view !== 'obligation-control-matrix' || correlationRun?.status !== 'running') return;
+        const id = setInterval(() => {
+            catalog.correlationStatus()
+                .then(r => {
+                    setCorrelationRun(r.run);
+                    setCorrelationPending(r.pendingCount);
+                    // This effect only runs while status was 'running', so finding
+                    // 'idle' here always means a transition just happened.
+                    if (r.run.status === 'idle') {
+                        catalog.obligationControlMatrix().then(m => setMatrix(m.matrix ?? [])).catch(() => {});
+                    }
+                })
+                .catch(() => {});
+        }, 4000);
+        return () => clearInterval(id);
+    }, [view, correlationRun?.status]);
+
+    const handleCorrelate = () => {
+        setTriggeringCorrelation(true);
+        setCorrelationTriggerError(null);
+        catalog.correlate()
+            .then(() => {
+                // Optimistic — POST /correlate only spawns the agent process and
+                // returns immediately; it does not wait for that process to start
+                // up and actually acquire the CorrelationRun lock (ts-node cold
+                // start + driver init takes real time). A fresh GET right now could
+                // still read 'idle'. Setting it here is what makes the button
+                // disable the instant the click succeeds rather than flickering
+                // enabled until the next poll tick confirms it — the poll effect
+                // (keyed on this same status) takes over from here with the real
+                // server state every 4s and self-corrects if the spawn ever fails.
+                setCorrelationRun(prev => ({
+                    status: 'running',
+                    startedAt: new Date().toISOString(),
+                    completedAt: null,
+                    lastCandidateCount: prev?.lastCandidateCount ?? null,
+                    lastConfirmedCount: prev?.lastConfirmedCount ?? null,
+                }));
+            })
+            .catch((e: Error) => setCorrelationTriggerError(e.message))
+            .finally(() => setTriggeringCorrelation(false));
+    };
 
     // The selected regulation (and its chain/history) can fall outside the Authority
     // facet's new result set the moment it changes — clearing the selection here is
@@ -1258,7 +1377,18 @@ export function CatalogView({ tenantScoped = false }: { tenantScoped?: boolean }
                         )}
                     </>
                 ) : view === 'obligation-control-matrix' ? (
-                    <ObligationControlMatrixView matrix={matrix} loading={matrixLoading} error={matrixError} />
+                    <ObligationControlMatrixView
+                        matrix={matrix}
+                        loading={matrixLoading}
+                        error={matrixError}
+                        correlation={{
+                            run: correlationRun,
+                            pendingCount: correlationPending,
+                            triggering: triggeringCorrelation,
+                            triggerError: correlationTriggerError,
+                            onTrigger: handleCorrelate,
+                        }}
+                    />
                 ) : view === 'classifications' ? (
                     <div className="flex-1 min-w-0 overflow-auto px-6 py-4">
                         <ClassificationsPanel

@@ -4,7 +4,7 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 import log from '../lib/log';
 import { DB } from '../lib/graph-db';
-import { agents } from './registry';
+import { scheduledAgents } from './registry';
 import { reactivateRiskAndAiTriggeredTasks } from './tools/graph-write';
 
 const POLL_INTERVAL_MS = Number(process.env.AGENT_POLL_INTERVAL_MS) || 60000;
@@ -24,7 +24,7 @@ const runCycle = async (): Promise<void> => {
     } catch (err: any) {
         log.error('scheduler: task reactivation failed', err.message);
     }
-    for (const [name, run] of Object.entries(agents)) {
+    for (const [name, run] of Object.entries(scheduledAgents)) {
         try {
             log.info(`scheduler: running ${name}`);
             await run();

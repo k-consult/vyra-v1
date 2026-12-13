@@ -164,6 +164,8 @@ export const catalog = {
     // same central:true as the SubjectType registry calls above; there is no
     // tenant-scoped variant of this screen.
     obligationControlMatrix: () => get<{ matrix: ObligationControlMatrixRow[] }>('/catalog/obligation-control-matrix', { central: true }),
+    correlationStatus: () => get<{ run: CorrelationRunState; pendingCount: number }>('/catalog/correlation-status', { central: true }),
+    correlate: () => post<{ started: boolean }>('/catalog/correlate', {}, { central: true }),
     // SubjectType is Vyra-Central-only reference data (subtype-registry-plan.md
     // decision 1) — these always force `central: true`, regardless of whichever
     // tenant is active elsewhere in the app, same invariant `syncStatus`/`regulations`
@@ -205,6 +207,14 @@ export type ObligationControlMatrixRow = {
     subjectTypeId: string;
     subjectTypeName: string;
     cells: Record<string, ObligationControlMatrixCell[]>;
+};
+
+export type CorrelationRunState = {
+    status: 'idle' | 'running';
+    startedAt: string | null;
+    completedAt: string | null;
+    lastCandidateCount: number | null;
+    lastConfirmedCount: number | null;
 };
 
 export type ProposeContractInput = {

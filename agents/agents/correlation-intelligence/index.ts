@@ -1,7 +1,7 @@
 import * as R from 'ramda';
 import { defaultContext, runAgentLoop, reasonWithLLM, Reasoning } from '../../runtime';
 import { fetchCorrelationCandidates, CorrelationCandidate } from '../../tools/graph-read';
-import { writeCorrelationEdge } from '../../tools/graph-write';
+import { writeCorrelationEdge, beginCorrelationRun, endCorrelationRun } from '../../tools/graph-write';
 import { DB } from '../../../lib/graph-db';
 import { config } from '../../../lib/config';
 import log from '../../../lib/log';
@@ -53,50 +53,71 @@ export const run = async (): Promise<void> => {
     const ctx = defaultContext();
     ctx.agentId = 'correlation-intelligence-agent';
 
-    await runAgentLoop<CorrelationCandidate>(ctx.agentId, {
-        observe: () => fetchCorrelationCandidates(),
+    // Two triggers exist for this agent — ingest.sh (once, after a full catalog
+    // sync) and the Matrix UI's Correlate button (on demand, spawned by the API) —
+    // and neither knows about the other. This lock is what actually prevents them
+    // from running concurrently; see graph-write.ts's beginCorrelationRun.
+    if (!(await beginCorrelationRun())) {
+        log.info(`[${ctx.agentId}] a correlation run is already in progress — skipping`);
+        return;
+    }
 
-        reason: (pair): Promise<Reasoning> => reasonWithLLM(
-            `Two compliance obligations are bound to the same regulated asset type ("${pair.subjectTypeName}"), ` +
-            `sourced from two different frameworks. Decide whether their controls are literally the same evidence-` +
-            `gathering act — the same test, measurement, log, inspection, or document — such that collecting it ` +
-            `once would satisfy both obligations.\n\n` +
-            `Be strict. Sharing an asset or a general topic is NOT enough: an emissions test and a maintenance ` +
-            `visit on the same boiler are different checks; a sludge-disposal manifest and an environmental-` +
-            `aspect register for the same STP are different checks. Only answer isMatch:true, with confidence ` +
-            `above 0.85, when you are confident the exact same evidence source is being described twice. ` +
-            `Otherwise answer isMatch:false with confidence below 0.5, even if the two controls are related.\n\n` +
-            `[${pair.frameworkA}] Obligation: "${pair.obligationAText}"\n` +
-            `Control: "${pair.controlAName}" — ${pair.controlADescription}\n\n` +
-            `[${pair.frameworkB}] Obligation: "${pair.obligationBText}"\n` +
-            `Control: "${pair.controlBName}" — ${pair.controlBDescription}\n\n` +
-            `Name the specific evidence source each control collects, then decide if they are the same one.`,
-            `"isMatch": boolean`
-        ),
+    let candidateCount = 0;
+    let confirmedCount = 0;
 
-        act: async (pair, reasoning) => {
-            if (!reasoning.isMatch || reasoning.confidence < CONFIDENCE_THRESHOLD) {
-                log.info(`[${ctx.agentId}] no correlation: ${pair.obligationAId} / ${pair.obligationBId} (confidence ${reasoning.confidence})`);
-                return;
-            }
-            const canonical = canonicalPairOf(pair);
-            await writeCorrelationEdge(canonical.controlId, canonical.obligationId, {
-                confidence: reasoning.confidence,
-                rationale: reasoning.rationale,
-                agentId: ctx.agentId,
-            });
-        },
+    try {
+        await runAgentLoop<CorrelationCandidate>(ctx.agentId, {
+            observe: async () => {
+                const candidates = await fetchCorrelationCandidates();
+                candidateCount = candidates.length;
+                return candidates;
+            },
 
-        verify: async (pair) => {
-            const canonical = canonicalPairOf(pair);
-            const raw: any = await DB.get(config.db.twin.database, {
-                uri: config.db.twin.uri, user: config.db.twin.user, password: config.db.twin.password,
-            }).fetch(
-                `MATCH (:Control {id: $controlId})-[r:IMPLEMENTS]->(:Obligation {id: $obligationId}) RETURN r IS NOT NULL AS linked`,
-                { controlId: canonical.controlId, obligationId: canonical.obligationId }
-            );
-            const row = Array.isArray(raw) ? raw[0] : raw;
-            return Boolean(row?.linked);
-        },
-    });
+            reason: (pair): Promise<Reasoning> => reasonWithLLM(
+                `Two compliance obligations are bound to the same regulated asset type ("${pair.subjectTypeName}"), ` +
+                `sourced from two different frameworks. Decide whether their controls are literally the same evidence-` +
+                `gathering act — the same test, measurement, log, inspection, or document — such that collecting it ` +
+                `once would satisfy both obligations.\n\n` +
+                `Be strict. Sharing an asset or a general topic is NOT enough: an emissions test and a maintenance ` +
+                `visit on the same boiler are different checks; a sludge-disposal manifest and an environmental-` +
+                `aspect register for the same STP are different checks. Only answer isMatch:true, with confidence ` +
+                `above 0.85, when you are confident the exact same evidence source is being described twice. ` +
+                `Otherwise answer isMatch:false with confidence below 0.5, even if the two controls are related.\n\n` +
+                `[${pair.frameworkA}] Obligation: "${pair.obligationAText}"\n` +
+                `Control: "${pair.controlAName}" — ${pair.controlADescription}\n\n` +
+                `[${pair.frameworkB}] Obligation: "${pair.obligationBText}"\n` +
+                `Control: "${pair.controlBName}" — ${pair.controlBDescription}\n\n` +
+                `Name the specific evidence source each control collects, then decide if they are the same one.`,
+                `"isMatch": boolean`
+            ),
+
+            act: async (pair, reasoning) => {
+                if (!reasoning.isMatch || reasoning.confidence < CONFIDENCE_THRESHOLD) {
+                    log.info(`[${ctx.agentId}] no correlation: ${pair.obligationAId} / ${pair.obligationBId} (confidence ${reasoning.confidence})`);
+                    return;
+                }
+                const canonical = canonicalPairOf(pair);
+                await writeCorrelationEdge(canonical.controlId, canonical.obligationId, {
+                    confidence: reasoning.confidence,
+                    rationale: reasoning.rationale,
+                    agentId: ctx.agentId,
+                });
+                confirmedCount++;
+            },
+
+            verify: async (pair) => {
+                const canonical = canonicalPairOf(pair);
+                const raw: any = await DB.get(config.db.twin.database, {
+                    uri: config.db.twin.uri, user: config.db.twin.user, password: config.db.twin.password,
+                }).fetch(
+                    `MATCH (:Control {id: $controlId})-[r:IMPLEMENTS]->(:Obligation {id: $obligationId}) RETURN r IS NOT NULL AS linked`,
+                    { controlId: canonical.controlId, obligationId: canonical.obligationId }
+                );
+                const row = Array.isArray(raw) ? raw[0] : raw;
+                return Boolean(row?.linked);
+            },
+        });
+    } finally {
+        await endCorrelationRun({ candidateCount, confirmedCount });
+    }
 };
