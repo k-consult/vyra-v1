@@ -1,5 +1,6 @@
 ASSET_TYPE,OBLIGATION,CONTROL,CADENCE
 Boiler,Stack emissions within limits,Emission test + log,Monthly
+Boiler,Boiler stack height norm,Measure stack height,Annual
 DG Set,Stack emissions within limits,Emission test,Quarterly
 DG Set,Stack height norm,Measure stack height,Annual
 DG Set,Used oil to authorised recycler + manifest,Handover + manifest,Per disposal
