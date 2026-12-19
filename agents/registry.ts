@@ -4,6 +4,7 @@ import { run as runRiskIntelligence } from './agents/risk-intelligence';
 import { run as runAssuranceIntelligence } from './agents/assurance';
 import { run as runApplicabilityIntelligence } from './agents/applicability-intelligence';
 import { run as runCorrelationIntelligence } from './agents/correlation-intelligence';
+import { run as runActivityResolutionIntelligence } from './agents/activity-resolution-intelligence';
 
 // Every agent the on-demand entrypoint (index.ts) can resolve by name — `npm run
 // dev <name>` or an API-spawned child process (api/modules/tenants/repo.ts,
@@ -15,6 +16,7 @@ export const agents: Record<string, (arg?: string) => Promise<void>> = {
     'assurance-intelligence': runAssuranceIntelligence,
     'applicability-intelligence': runApplicabilityIntelligence,
     'correlation-intelligence': runCorrelationIntelligence,
+    'activity-resolution-intelligence': runActivityResolutionIntelligence,
 };
 
 // Subset the continuous scheduler (scheduler.ts) actually runs every cycle —

@@ -91,34 +91,88 @@ export const reactivateRiskAndAiTriggeredTasks = async (): Promise<{ riskTrigger
     return { riskTriggered: Number(riskRow?.reactivated ?? 0), aiTriggered: Number(aiRow?.reactivated ?? 0) };
 };
 
-// Central-tier catalog correlation (control-matrix-plan.md §4/D3) — admin-curated
-// catalog data, same no-Decision-gate precedent as the SubjectType registry: one
-// actor (the agent, confirmed by construction via the confidence threshold in
-// correlation-intelligence), nothing for a human to check against. Adds a *second*
-// IMPLEMENTS edge from an already-existing Control to another framework's Obligation;
-// never creates a duplicate Control. Provenance lives on the edge itself, since there
-// is no Decision node for this job to hang it off.
-export const writeCorrelationEdge = async (
-    controlId: string,
-    obligationId: string,
+// Central-tier catalog correlation (control-matrix-plan.md §4/D3, superseded by
+// activity-model-plan.md D6) — admin-curated catalog data, same no-Decision-gate
+// precedent as the SubjectType registry: one actor (the agent, confirmed by
+// construction via the confidence threshold in correlation-intelligence), nothing
+// for a human to check against. Links two Controls (never Obligations directly) to
+// one shared Activity — each Control's own IMPLEMENTS→Obligation edge is untouched,
+// so reuse is scoped to "same underlying action," not "this Control also satisfies
+// that Obligation." Every Control already has its own private 1:1 Activity by the
+// time this runs (activity-model-plan.md D7's ingestion-time backfill), so a
+// confirmed match always *merges two existing Activities* rather than creating one
+// from nothing — whichever side resolves first (coalesce favors A) is kept as the
+// canonical node; both Controls' prior REQUIRES_ACTIVITY edges are deleted before
+// re-pointing them at it, so a three-way reuse chain (A↔B confirmed, then B↔C)
+// converges on one Activity instead of leaving a stale edge to B's now-orphaned
+// private node. Provenance lives on the edge itself, since there is no Decision
+// node for this job to hang it off.
+export const writeActivityCorrelation = async (
+    controlAId: string,
+    controlBId: string,
+    newActivity: { id: string; name: string },
     meta: { confidence: number; rationale: string; agentId: string }
 ): Promise<void> => {
     const cypher = `
-        MATCH (c:Control {id: $controlId})
-        MATCH (o:Obligation {id: $obligationId})
-        MERGE (c)-[r:IMPLEMENTS]->(o)
-        SET r.origin = 'agent-correlated',
-            r.confidence = $confidence,
-            r.rationale = $rationale,
-            r.agentId = $agentId,
-            r.correlatedAt = datetime()
+        MATCH (ca:Control {id: $controlAId})
+        MATCH (cb:Control {id: $controlBId})
+        OPTIONAL MATCH (ca)-[raOld:REQUIRES_ACTIVITY]->(existingA:Activity)
+        OPTIONAL MATCH (cb)-[rbOld:REQUIRES_ACTIVITY]->(existingB:Activity)
+        WITH ca, cb, raOld, rbOld, coalesce(existingA, existingB) AS existing
+        DELETE raOld, rbOld
+        MERGE (act:Activity {id: coalesce(existing.id, $newActivityId)})
+        ON CREATE SET act.name = $newActivityName, act.createdAt = datetime()
+        MERGE (ca)-[ra:REQUIRES_ACTIVITY]->(act)
+        SET ra.origin = 'agent-correlated', ra.confidence = $confidence, ra.rationale = $rationale,
+            ra.agentId = $agentId, ra.correlatedAt = datetime()
+        MERGE (cb)-[rb:REQUIRES_ACTIVITY]->(act)
+        SET rb.origin = 'agent-correlated', rb.confidence = $confidence, rb.rationale = $rationale,
+            rb.agentId = $agentId, rb.correlatedAt = datetime()
     `;
-    try {
-        await db().exec(cypher, { controlId, obligationId, ...meta });
-    } catch (err: any) {
-        log.error('graph-write: writeCorrelationEdge failed', err.message);
-        throw err;
-    }
+    await db().exec(cypher, {
+        controlAId, controlBId,
+        newActivityId: newActivity.id, newActivityName: newActivity.name,
+        ...meta,
+    });
+};
+
+const EVIDENCE_METHODS = new Set(['Lab', 'Manual Log', 'Mobile', 'IoT', 'Document']);
+
+// activity-resolution-intelligence (activity-model-plan.md's second addendum,
+// D11/D12, keyed by Activity since D15) — decomposes an Activity's Controls'
+// combined sourceText into a real Activity name plus an evidence classification,
+// reusing Task.evidenceMethod's existing controlled vocabulary (graph.md) rather
+// than a new property. Below the agent's confidence threshold, or an
+// evidenceMethod outside the fixed vocabulary: leave Activity.name at its D7
+// fallback and evidenceMethod unset, recording 'low-confidence' rather than
+// guessing — a documented state, not a silent default. Every Task already
+// -[:INSTANCE_OF]-> this Activity gets the same evidenceMethod stamped at the
+// same time, closing the "schema only, no data yet" gap graph.md's own
+// Task.evidenceMethod entry flagged.
+export const writeActivityDecomposition = async (
+    activityId: string,
+    resolved: { activityName?: string; evidenceMethod?: string; evidenceDescription?: string },
+    meta: { confidence: number; rationale: string; agentId: string }
+): Promise<void> => {
+    const confirmed = meta.confidence >= 0.7 && resolved.activityName && resolved.evidenceMethod && EVIDENCE_METHODS.has(resolved.evidenceMethod);
+    const cypher = `
+        MATCH (act:Activity {id: $activityId})
+        SET act.decompositionStatus = CASE WHEN $confirmed THEN 'decomposed' ELSE 'low-confidence' END,
+            act.name = CASE WHEN $confirmed THEN $activityName ELSE act.name END,
+            act.evidenceMethod = CASE WHEN $confirmed THEN $evidenceMethod ELSE act.evidenceMethod END,
+            act.evidenceDescription = CASE WHEN $confirmed THEN $evidenceDescription ELSE act.evidenceDescription END,
+            act.confidence = $confidence, act.rationale = $rationale, act.agentId = $agentId, act.decomposedAt = datetime()
+        WITH act
+        MATCH (t:Task)-[:INSTANCE_OF]->(act)
+        SET t.evidenceMethod = CASE WHEN $confirmed THEN act.evidenceMethod ELSE t.evidenceMethod END
+    `;
+    await db().exec(cypher, {
+        activityId, confirmed,
+        activityName: resolved.activityName ?? null,
+        evidenceMethod: resolved.evidenceMethod ?? null,
+        evidenceDescription: resolved.evidenceDescription ?? null,
+        ...meta,
+    });
 };
 
 // CorrelationRun — singleton run-state (id: 'default'), same idiom as

@@ -45,6 +45,7 @@ Every subdomain is described the same way:
 - **`Standard`** (root) — owns `Clause[]` that belong to it. Same invariant as `Regulation`, mirrored because `Clause`'s parent is XOR (`graph.md` Appendix A), never both.
 - **`Obligation`** (root, standalone) — refs `Clause`, `SubjectType` (by id). Kept independent of the `Regulation`/`Standard` aggregate because an Obligation has its own version lifecycle and is referenced by many `Control`s — embedding it under `Clause` would force loading a whole Regulation to revise one obligation. The `SubjectType` ref (`BINDS_TO_TYPE`, `graph.md`, 2026-11-16) is step 1 of `applicability.md` — the entity type the obligation's regulated subject names, not yet a tenant binding.
 - **`Control`** (root, standalone) — refs `Obligation`, `ComplianceArea` (by id). Origin (`:Catalog` / `:Enterprise` / `:AgentProposed` / legacy) is a VO field on this one Entity type, not a subtype — this is deliberate: it forecloses a future `if (control.origin === ...)` branch by keeping origin as data, not as a type hierarchy.
+- **`Activity`** (root, standalone, **live** — `graph.md`, 2026-12-19) — refs nothing; many `Control`s (incl. cross-framework) ref it via `REQUIRES_ACTIVITY`. The reusable action a Control requires, kept independent of `Control` for the same reason `Report` is kept independent of `Obligation`: two framework-specific Controls can require the same real-world action without being the same Control — `activity-model-plan.md`. 1:1 with its owning Control at ingestion time (`cli/scripts/generate-matrix-activities-and-tasks.ts`); `correlation-intelligence` and a deterministic exact-name reconciliation pass (`activity-model-plan.md` D19) merge two Activities onto one canonical node on a confirmed match, never the reverse.
 - **`ComplianceArea`** (root, reference data) — no owned children, no refs.
 - **`Authority`** (root, reference data) — no owned children, no refs.
 - **`SubjectType`** (root, reference data, **live** — `graph.md`, 2026-11-16) — no owned children, no refs. Bridge vocabulary between an `Obligation`'s regulated subject and a tenant's `Organisation`/`Facility`/`Asset` (`applicability.md` §3).
@@ -60,7 +61,7 @@ Every subdomain is described the same way:
 
 **Factories**: none — construction here is direct authoring/ingestion, not derived from another aggregate's event.
 
-**Repositories** (one per Aggregate root): RegulationRepository, StandardRepository, ObligationRepository, ControlRepository, ComplianceAreaRepository, AuthorityRepository, ReportRepository, SubjectTypeRepository, ApplicabilityAttributeRepository, ApplicabilityRuleRepository
+**Repositories** (one per Aggregate root): RegulationRepository, StandardRepository, ObligationRepository, ControlRepository, ActivityRepository, ComplianceAreaRepository, AuthorityRepository, ReportRepository, SubjectTypeRepository, ApplicabilityAttributeRepository, ApplicabilityRuleRepository
 
 **Specifications**: CatalogFactIsCurrentSpecification, ObligationIsDefinedBySpecification, ControlImplementsObligationSpecification
 

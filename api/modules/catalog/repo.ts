@@ -491,18 +491,24 @@ export const acknowledgeReportSubmission = async (id: string) => {
 // Asset-Type x Framework matrix (control-matrix-plan.md §5) — the Framework:<X> tag
 // (D6) groups by matrix column independently of which board/authority actually wrote
 // the Obligation, so Fire System's content (authored under the `fire` board, not
-// `cpcb`) still lands in the CPCB column. One row per Obligation-Control pair;
-// r.origin = 'agent-correlated' marks a Control reused from another framework via
-// correlation-intelligence (§4) rather than the Obligation's own ingestion-time Control.
+// `cpcb`) still lands in the CPCB column. One row per Obligation-Control pair; a
+// Control counts as reused from another framework when its Activity
+// (activity-model-plan.md D6) has more than one Control pointing at it — the
+// Obligation's own IMPLEMENTS edge is never touched by correlation-intelligence, so
+// reuse is read off the shared Activity, not the Control-Obligation edge itself.
 const MATRIX_ROWS = `
     MATCH (o:Obligation)-[:BINDS_TO_TYPE]->(st:SubjectType {bindsAt: 'Asset'})
-    MATCH (c:Control)-[r:IMPLEMENTS]->(o)
-    WITH st, o, c, r, [t IN o.tags WHERE t STARTS WITH 'Framework:'][0] AS framework
+    MATCH (c:Control)-[:IMPLEMENTS]->(o)
+    OPTIONAL MATCH (c)-[:REQUIRES_ACTIVITY]->(act:Activity)
+    WITH st, o, c, act, [t IN o.tags WHERE t STARTS WITH 'Framework:'][0] AS framework,
+         CASE WHEN act IS NOT NULL THEN COUNT { (act)<-[:REQUIRES_ACTIVITY]-(:Control) } > 1 ELSE false END AS controlReused
     WHERE framework IS NOT NULL
     RETURN st.id AS subjectTypeId, st.name AS subjectTypeName, framework AS framework,
            o.id AS obligationId, o.name AS obligationName,
            o.frequencyUnit AS cadenceUnit, o.frequencyInterval AS cadenceInterval, o.cadenceRaw AS cadenceRaw,
-           c.id AS controlId, c.name AS controlName, r.origin AS controlOrigin
+           c.id AS controlId, c.name AS controlName, controlReused AS controlReused,
+           act.name AS activityName, act.evidenceMethod AS evidenceMethod,
+           act.evidenceDescription AS evidenceDescription, act.decompositionStatus AS decompositionStatus
     ORDER BY st.name, framework, o.name, c.name
 `;
 
@@ -521,7 +527,13 @@ export const getObligationControlMatrix = async () => {
         controls: obligationRows.map((r: any) => ({
             controlId: r.controlId,
             controlName: r.controlName,
-            reused: r.controlOrigin === 'agent-correlated',
+            reused: Boolean(r.controlReused),
+            activity: r.activityName ? {
+                name: r.activityName,
+                evidenceMethod: r.evidenceMethod ?? null,
+                evidenceDescription: r.evidenceDescription ?? null,
+                decompositionStatus: r.decompositionStatus ?? null,
+            } : null,
         })),
     });
 

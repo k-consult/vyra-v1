@@ -624,11 +624,32 @@ function MatrixCellContent({ cell }: { cell: ObligationControlMatrixRow['cells']
             {cell.cadence.raw && (
                 <p className="text-[9px] text-zinc-600">[{cell.cadence.raw}]</p>
             )}
-            <div className="flex flex-col gap-0.5">
+            <div className="flex flex-col gap-1">
                 {cell.controls.map(c => (
-                    <div key={c.controlId} className="flex items-center gap-1 text-[10px] text-emerald-500/90">
-                        {c.reused && <Recycle size={9} className="text-sky-500 shrink-0" />}
-                        <span className="truncate">{c.controlName}</span>
+                    <div key={c.controlId} className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-1 text-[10px] text-emerald-500/90">
+                            {c.reused && <Recycle size={9} className="text-sky-500 shrink-0" />}
+                            <span className="truncate">{c.controlName}</span>
+                        </div>
+                        {c.activity?.decompositionStatus === 'decomposed' ? (
+                            <div className="pl-1 leading-snug flex flex-col gap-0.5">
+                                <div className="flex items-center gap-1 text-[9px] text-fuchsia-400">
+                                    {c.reused && <Recycle size={8} className="text-sky-500 shrink-0" />}
+                                    <span className="truncate">Activity: {c.activity.name}</span>
+                                </div>
+                                {c.activity.evidenceDescription && (
+                                    <div className="flex items-center gap-1 text-[9px] text-rose-400">
+                                        {c.reused && <Recycle size={8} className="text-sky-500 shrink-0" />}
+                                        <span className="truncate">
+                                            Evidence: {c.activity.evidenceDescription}
+                                            {c.activity.evidenceMethod ? ` (${c.activity.evidenceMethod})` : ''}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+                        ) : c.activity?.decompositionStatus === 'low-confidence' ? (
+                            <p className="pl-1 text-[9px] text-amber-600/80">Activity: not yet resolved</p>
+                        ) : null}
                     </div>
                 ))}
             </div>
@@ -696,7 +717,7 @@ function ObligationControlMatrixView({ matrix, loading, error, correlation }: {
             <div className="flex items-center justify-between gap-3 mb-3">
                 <div className="flex items-center gap-1.5 text-[10px] text-zinc-600">
                     <Recycle size={10} className="text-sky-500" />
-                    <span>control reused from another framework via correlation-intelligence</span>
+                    <span>reused from another framework via correlation-intelligence — control, <span className="text-fuchsia-400">activity</span>, and <span className="text-rose-400">evidence</span> all badged together</span>
                 </div>
                 <CorrelateToolbar {...correlation} />
             </div>
@@ -1303,8 +1324,9 @@ export function CatalogView({ tenantScoped = false }: { tenantScoped?: boolean }
                         </>
                     ) : view === 'obligation-control-matrix' ? (
                         <p className="text-[11px] text-zinc-600 leading-relaxed">
-                            Asset type × framework. A control badged <Recycle size={9} className="inline text-sky-500" /> is reused
-                            from another framework via correlation-intelligence, not re-created per framework.
+                            Asset type × framework. A <Recycle size={9} className="inline text-sky-500" /> badge marks reuse
+                            from another framework via correlation-intelligence — shown on the control, its <span className="text-fuchsia-400">activity</span>,
+                            and its <span className="text-rose-400">evidence</span> alike, never re-created per framework.
                         </p>
                     ) : (
                         <>

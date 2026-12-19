@@ -1,7 +1,7 @@
 import * as R from 'ramda';
 import { defaultContext, runAgentLoop, reasonWithLLM, Reasoning } from '../../runtime';
-import { fetchCorrelationCandidates, CorrelationCandidate } from '../../tools/graph-read';
-import { writeCorrelationEdge, beginCorrelationRun, endCorrelationRun } from '../../tools/graph-write';
+import { fetchCorrelationCandidates, CorrelationCandidate, fetchExactActivityNameGroups } from '../../tools/graph-read';
+import { writeActivityCorrelation, beginCorrelationRun, endCorrelationRun } from '../../tools/graph-write';
 import { DB } from '../../../lib/graph-db';
 import { config } from '../../../lib/config';
 import log from '../../../lib/log';
@@ -46,17 +46,49 @@ const priorityOf = (framework: string): number => R.defaultTo(99, FRAMEWORK_PRIO
 const WAIT_POLL_MS = 15_000;
 const WAIT_TIMEOUT_MS = 35 * 60_000;
 
-interface CanonicalPair {
-    controlId: string;
-    obligationId: string;
+interface CanonicalControl {
+    id: string;
+    name: string;
 }
 
 // Tell, not ask: the candidate decides its own canonical direction rather than the
-// caller inspecting both sides' frameworks and branching.
-const canonicalPairOf = (pair: CorrelationCandidate): CanonicalPair =>
+// caller inspecting both sides' frameworks and branching. The canonical side names
+// the shared Activity (activity-model-plan.md D6) — the more authoritative framework's
+// Control reads better as "what this action actually is" than an arbitrary pick.
+const canonicalControlOf = (pair: CorrelationCandidate): CanonicalControl =>
     priorityOf(pair.frameworkA) <= priorityOf(pair.frameworkB)
-        ? { controlId: pair.controlAId, obligationId: pair.obligationBId }
-        : { controlId: pair.controlBId, obligationId: pair.obligationAId };
+        ? { id: pair.controlAId, name: pair.controlAName }
+        : { id: pair.controlBId, name: pair.controlBName };
+
+// ACT-<CTRL-AA-02 minus its CTRL- prefix> — stable and reproducible from the
+// canonical Control's own id, so re-running the agent after a partial failure
+// resolves to the same Activity rather than minting a near-duplicate.
+const activityIdFor = (controlId: string): string => `ACT-${controlId.replace(/^CTRL-/, '')}`;
+
+// Deterministic pre-pass (activity-model-plan.md D19), no LLM call: found live
+// that Boiler's CPCB/ISO emission-test pair independently decomposed to the
+// byte-identical Activity name/evidence, yet the LLM comparison in the main loop
+// below still scored only ~0.7 re-judging its own already-clean output — a small
+// local model re-litigating a fact it already established is strictly worse odds
+// than just trusting the identity. Runs first so any group this resolves never
+// reaches the LLM loop at all (fetchCorrelationCandidates' "not already sharing an
+// Activity" filter excludes it on the very next read).
+const mergeExactActivityNameMatches = async (agentId: string): Promise<number> => {
+    const groups = await fetchExactActivityNameGroups();
+    let merged = 0;
+    for (const group of groups) {
+        const [canonicalControlId, ...rest] = group.controlIds;
+        for (const controlId of rest) {
+            await writeActivityCorrelation(
+                canonicalControlId, controlId,
+                { id: activityIdFor(canonicalControlId), name: group.name },
+                { confidence: 1, rationale: `Deterministic: identical decomposed Activity name ("${group.name}") for the same asset`, agentId }
+            );
+            merged++;
+        }
+    }
+    return merged;
+};
 
 export const run = async (arg?: string): Promise<void> => {
     const ctx = defaultContext();
@@ -90,6 +122,12 @@ export const run = async (arg?: string): Promise<void> => {
     let confirmedCount = 0;
 
     try {
+        const deterministicMerges = await mergeExactActivityNameMatches(ctx.agentId);
+        if (deterministicMerges > 0) {
+            log.info(`[${ctx.agentId}] deterministic pre-pass: ${deterministicMerges} merge(s) from identical decomposed Activity names`);
+        }
+        confirmedCount += deterministicMerges;
+
         await runAgentLoop<CorrelationCandidate>(ctx.agentId, {
             observe: async () => {
                 const candidates = await fetchCorrelationCandidates();
@@ -120,22 +158,21 @@ export const run = async (arg?: string): Promise<void> => {
                     log.info(`[${ctx.agentId}] no correlation: ${pair.obligationAId} / ${pair.obligationBId} (confidence ${reasoning.confidence})`);
                     return;
                 }
-                const canonical = canonicalPairOf(pair);
-                await writeCorrelationEdge(canonical.controlId, canonical.obligationId, {
-                    confidence: reasoning.confidence,
-                    rationale: reasoning.rationale,
-                    agentId: ctx.agentId,
-                });
+                const canonical = canonicalControlOf(pair);
+                await writeActivityCorrelation(
+                    pair.controlAId, pair.controlBId,
+                    { id: activityIdFor(canonical.id), name: canonical.name },
+                    { confidence: reasoning.confidence, rationale: reasoning.rationale, agentId: ctx.agentId }
+                );
                 confirmedCount++;
             },
 
             verify: async (pair) => {
-                const canonical = canonicalPairOf(pair);
                 const raw: any = await DB.get(config.db.twin.database, {
                     uri: config.db.twin.uri, user: config.db.twin.user, password: config.db.twin.password,
                 }).fetch(
-                    `MATCH (:Control {id: $controlId})-[r:IMPLEMENTS]->(:Obligation {id: $obligationId}) RETURN r IS NOT NULL AS linked`,
-                    { controlId: canonical.controlId, obligationId: canonical.obligationId }
+                    `MATCH (:Control {id: $controlAId})-[:REQUIRES_ACTIVITY]->(act:Activity)<-[:REQUIRES_ACTIVITY]-(:Control {id: $controlBId}) RETURN act IS NOT NULL AS linked`,
+                    { controlAId: pair.controlAId, controlBId: pair.controlBId }
                 );
                 const row = Array.isArray(raw) ? raw[0] : raw;
                 return Boolean(row?.linked);

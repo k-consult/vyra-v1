@@ -200,7 +200,17 @@ export type ObligationControlMatrixCell = {
     obligationId: string;
     obligationName: string;
     cadence: { unit: string | null; interval: string | null; raw: string | null };
-    controls: { controlId: string; controlName: string; reused: boolean }[];
+    controls: {
+        controlId: string;
+        controlName: string;
+        reused: boolean;
+        activity: {
+            name: string;
+            evidenceMethod: string | null;
+            evidenceDescription: string | null;
+            decompositionStatus: string | null;
+        } | null;
+    }[];
 };
 
 export type ObligationControlMatrixRow = {

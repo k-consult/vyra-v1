@@ -189,29 +189,45 @@ export interface CorrelationCandidate {
 // Candidate pairs for correlation-intelligence (control-matrix-plan.md §4): two
 // Obligations bound to the same SubjectType, sourced from two different frameworks
 // (the Framework:<X> tag — control-matrix-plan.md D6), whose Controls aren't already
-// cross-linked. o1.id < o2.id keeps each unordered pair to one row. Idempotency is
-// implicit, not a separate guard: once a pair is confirmed, the new IMPLEMENTS edge
-// removes it from this result set on the next run (same shape as every other
-// fetcher's "not already resolved" filter in this file) — an unconfirmed pair simply
-// reappears and is re-reasoned, which is an accepted cost at this data volume, not a
-// gap (no Decision node exists for this job to guard against re-observation with,
-// per control-matrix-plan.md D3's no-Decision-gate design).
+// linked to a shared Activity (activity-model-plan.md D6). o1.id < o2.id keeps each
+// unordered pair to one row. Idempotency is implicit, not a separate guard: once a
+// pair is confirmed, the new shared-Activity edges remove it from this result set on
+// the next run (same shape as every other fetcher's "not already resolved" filter in
+// this file) — an unconfirmed pair simply reappears and is re-reasoned, which is an
+// accepted cost at this data volume, not a gap (no Decision node exists for this job
+// to guard against re-observation with, per control-matrix-plan.md D3's
+// no-Decision-gate design).
+// Prefers the already-decomposed Activity's clean name + evidence (D18) over
+// Control.sourceText (D14) over the paraphrased Control.description — each a
+// strictly cleaner signal than the last. D18 closes a real recall gap found live:
+// Boiler's CPCB/ISO emission-test pair scored only ~0.25 confidence reading the raw
+// "Emission test + log" vs "Aspect register + same emission test" (too much
+// unrelated noise — the aspect register, the log) — the SAME pair, compared via its
+// already-decomposed Activity text ("Conduct emission test — produces: Emission
+// test log" on both sides), is a dramatically easier comparison for a small local
+// model. Falls back through the chain where decomposition hasn't run yet (a fresh
+// ingest) or sourceText is unset (the 3 skipped backfill groups, or any Control
+// outside the matrix boards).
 export const fetchCorrelationCandidates = async (): Promise<CorrelationCandidate[]> => {
     const cypher = `
         MATCH (o1:Obligation)-[:BINDS_TO_TYPE]->(st:SubjectType)<-[:BINDS_TO_TYPE]-(o2:Obligation)
         WHERE o1.id < o2.id
         MATCH (c1:Control)-[:IMPLEMENTS]->(o1)
         MATCH (c2:Control)-[:IMPLEMENTS]->(o2)
-        WHERE NOT (c1)-[:IMPLEMENTS]->(o2) AND NOT (c2)-[:IMPLEMENTS]->(o1)
-        WITH st, o1, o2, c1, c2,
+        WHERE NOT (c1)-[:REQUIRES_ACTIVITY]->(:Activity)<-[:REQUIRES_ACTIVITY]-(c2)
+        OPTIONAL MATCH (c1)-[:REQUIRES_ACTIVITY]->(act1:Activity) WHERE act1.decompositionStatus = 'decomposed'
+        OPTIONAL MATCH (c2)-[:REQUIRES_ACTIVITY]->(act2:Activity) WHERE act2.decompositionStatus = 'decomposed'
+        WITH st, o1, o2, c1, c2, act1, act2,
              [t IN o1.tags WHERE t STARTS WITH 'Framework:'][0] AS fw1,
              [t IN o2.tags WHERE t STARTS WITH 'Framework:'][0] AS fw2
         WHERE fw1 IS NOT NULL AND fw2 IS NOT NULL AND fw1 <> fw2
         RETURN st.id AS subjectTypeId, st.name AS subjectTypeName,
                o1.id AS obligationAId, o1.name AS obligationAText,
-               c1.id AS controlAId, c1.name AS controlAName, c1.description AS controlADescription, fw1 AS frameworkA,
+               c1.id AS controlAId, c1.name AS controlAName,
+               coalesce(act1.name + ' — produces: ' + act1.evidenceDescription, c1.sourceText, c1.description) AS controlADescription, fw1 AS frameworkA,
                o2.id AS obligationBId, o2.name AS obligationBText,
-               c2.id AS controlBId, c2.name AS controlBName, c2.description AS controlBDescription, fw2 AS frameworkB
+               c2.id AS controlBId, c2.name AS controlBName,
+               coalesce(act2.name + ' — produces: ' + act2.evidenceDescription, c2.sourceText, c2.description) AS controlBDescription, fw2 AS frameworkB
     `;
     const raw: any = await db().fetch(cypher, {});
     const rows = Array.isArray(raw) ? raw : [raw];
@@ -226,4 +242,65 @@ export const traceForward = async (regulationId: string) => {
     const raw: any = await db().fetch(cypher, { id: regulationId });
     const rows = Array.isArray(raw) ? raw : [raw];
     return rows.map((r: any) => r.path).filter(Boolean);
+};
+
+export interface ActivityDecompositionCandidate {
+    activityId: string;
+    sourceTexts: string[];
+}
+
+// Candidates for activity-resolution-intelligence (activity-model-plan.md's second
+// addendum, D11/D15): grouped by *Activity*, not by Control — a Control-keyed
+// candidate caused a real race once correlation-intelligence had already merged two
+// Controls onto one Activity (D5/D6): both Controls' rows pointed at the same
+// Activity, and whichever was reasoned over last won, silently overwriting
+// whichever name came first. Grouping here means an already-merged Activity is
+// decomposed exactly once, from every one of its Controls' sourceText together, so
+// the agent can settle on one coherent canonical name instead of a last-write-wins
+// race. decompositionStatus is an explicit property rather than inferring "not yet
+// decomposed" from act.name === c.name, so an Activity that genuinely deserves the
+// same name as its Control isn't re-reasoned over forever.
+export const fetchActivityDecompositionCandidates = async (): Promise<ActivityDecompositionCandidate[]> => {
+    const cypher = `
+        MATCH (c:Control)-[:REQUIRES_ACTIVITY]->(act:Activity)
+        WHERE act.decompositionStatus IS NULL
+        WITH act, collect(DISTINCT c.sourceText) AS sourceTexts
+        WHERE any(t IN sourceTexts WHERE t IS NOT NULL)
+        RETURN act.id AS activityId, [t IN sourceTexts WHERE t IS NOT NULL] AS sourceTexts
+    `;
+    const raw: any = await db().fetch(cypher, {});
+    const rows = Array.isArray(raw) ? raw : [raw];
+    return rows.filter((r: any) => r?.activityId);
+};
+
+export interface ExactActivityNameGroup {
+    subjectTypeId: string;
+    name: string;
+    controlIds: string[];
+}
+
+// Deterministic merge candidates (activity-model-plan.md D19) — found live: two
+// Controls can independently decompose (D11) to the byte-identical Activity name
+// for the SAME asset (e.g. both "Conduct emission test" for Boiler) without ever
+// being confirmed as a correlation pair, because the LLM comparison in
+// fetchCorrelationCandidates stays genuinely uncertain even reading clean,
+// already-decomposed text. Exact-string identity on *already-decomposed* (never
+// 'low-confidence') names, scoped to one asset, is a far stronger and cheaper
+// signal than asking the model to re-judge text it already produced itself —
+// this needs no LLM call at all. Scoped to decompositionStatus = 'decomposed'
+// specifically: a 'low-confidence' Activity's leftover D7 name is just a copy of
+// its own Control's name and coincidentally matching another Control's name there
+// would be noise, not a real signal.
+export const fetchExactActivityNameGroups = async (): Promise<ExactActivityNameGroup[]> => {
+    const cypher = `
+        MATCH (c:Control)-[:REQUIRES_ACTIVITY]->(act:Activity {decompositionStatus: 'decomposed'})
+        MATCH (c)-[:IMPLEMENTS]->(:Obligation)-[:BINDS_TO_TYPE]->(st:SubjectType)
+        WITH st.id AS subjectTypeId, toLower(act.name) AS normName, act.name AS name,
+             collect(DISTINCT act.id) AS activityIds, collect(DISTINCT c.id) AS controlIds
+        WHERE size(activityIds) > 1
+        RETURN subjectTypeId, name, controlIds
+    `;
+    const raw: any = await db().fetch(cypher, {});
+    const rows = Array.isArray(raw) ? raw : [raw];
+    return rows.filter((r: any) => r?.subjectTypeId);
 };
