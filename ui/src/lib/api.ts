@@ -204,6 +204,7 @@ export type ObligationControlMatrixCell = {
         controlId: string;
         controlName: string;
         reused: boolean;
+        reusedFrameworks: string[];
         activity: {
             name: string;
             evidenceMethod: string | null;

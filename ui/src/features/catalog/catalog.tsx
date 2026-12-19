@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, RefreshCw, BookOpen, History, ShieldAlert, Plus, Share2, CalendarDays, Inbox, LayoutGrid, Recycle } from 'lucide-react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { AlertTriangle, RefreshCw, BookOpen, History, ShieldAlert, Plus, Share2, CalendarDays, Inbox, LayoutGrid, Recycle, Maximize, Minimize } from 'lucide-react';
 import { catalog, tenants } from '@/lib/api';
 import type { ObligationControlMatrixRow, CorrelationRunState } from '@/lib/api';
 import { getActiveTenant } from '@/lib/active-tenant';
@@ -9,6 +9,7 @@ import { PropRow } from '@/features/landscape/landscape';
 import { formatValue } from '@/features/validation/display';
 import { PageHeader } from '@/components/page-header';
 import { CalendarView } from '@/features/calendar/calendar';
+import { createPortal } from 'react-dom';
 
 type View = 'regulations' | 'obligations' | 'classifications' | 'obligation-control-matrix' | 'graph' | 'calendar';
 
@@ -21,6 +22,9 @@ const MATRIX_FRAMEWORKS: { key: string; label: string }[] = [
     { key: 'Framework:ESG', label: 'ESG' },
     { key: 'Framework:AMC-Insurance', label: 'AMC / Insurance' },
 ];
+
+const frameworkLabel = (tag: string) =>
+    MATRIX_FRAMEWORKS.find(f => f.key === tag)?.label ?? tag.replace('Framework:', '');
 
 function EmptyState({ label }: { label: string }) {
     return (
@@ -617,7 +621,50 @@ function ClassificationsPanel({ subjectTypes, facet, includeRetired, onIncludeRe
 
 // ── Obligation Control Matrix view (control-matrix-plan.md §6, iteration 1: display only) ──
 
-function MatrixCellContent({ cell }: { cell: ObligationControlMatrixRow['cells'][string][number] }) {
+type ReuseBadgeDetail = { type: 'Control' | 'Activity' | 'Evidence'; value: string; frameworks: string[] };
+type ReuseBadgeTarget = { anchor: { x: number; y: number } } & ReuseBadgeDetail;
+
+// Click-anchored, not centered — follows ConfirmDialog's createPortal convention
+// (dialog.tsx) since this also renders from inside a <td>, but positions itself
+// next to the badge the user clicked rather than screen-center.
+function ReuseBadgePopover({ target, onClose }: { target: ReuseBadgeTarget; onClose: () => void }) {
+    return createPortal(
+        <>
+            <div className="fixed inset-0 z-50" onClick={onClose} />
+            <div
+                className="fixed z-50 w-64 rounded-lg border border-zinc-800 bg-zinc-950 shadow-2xl p-3 flex flex-col gap-2"
+                style={{
+                    top: target.anchor.y + 10,
+                    left: Math.min(target.anchor.x, (typeof window !== 'undefined' ? window.innerWidth : 640) - 272),
+                }}
+                onClick={(e) => e.stopPropagation()}
+            >
+                <p className="text-xs text-zinc-200 leading-snug">{target.value}</p>
+                <span className="self-start text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">
+                    {target.type}
+                </span>
+                <div className="flex flex-col gap-1">
+                    <span className="text-[9px] uppercase tracking-wider text-zinc-600">Reused in</span>
+                    <div className="flex flex-wrap gap-1">
+                        {target.frameworks.length ? target.frameworks.map(f => (
+                            <span key={f} className="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-950 border border-sky-800/60 text-sky-400">
+                                {f}
+                            </span>
+                        )) : (
+                            <span className="text-[10px] text-zinc-600">No other frameworks recorded</span>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </>,
+        document.body
+    );
+}
+
+function MatrixCellContent({ cell, onBadgeClick }: {
+    cell: ObligationControlMatrixRow['cells'][string][number];
+    onBadgeClick: (e: MouseEvent, detail: ReuseBadgeDetail) => void;
+}) {
     return (
         <div className="rounded border border-zinc-800/80 bg-zinc-950/40 px-2 py-1.5 flex flex-col gap-1">
             <p className="text-[11px] text-zinc-300 leading-snug">{cell.obligationName}</p>
@@ -625,33 +672,55 @@ function MatrixCellContent({ cell }: { cell: ObligationControlMatrixRow['cells']
                 <p className="text-[9px] text-zinc-600">[{cell.cadence.raw}]</p>
             )}
             <div className="flex flex-col gap-1">
-                {cell.controls.map(c => (
-                    <div key={c.controlId} className="flex flex-col gap-0.5">
-                        <div className="flex items-center gap-1 text-[10px] text-emerald-500/90">
-                            {c.reused && <Recycle size={9} className="text-sky-500 shrink-0" />}
-                            <span className="truncate">{c.controlName}</span>
-                        </div>
-                        {c.activity?.decompositionStatus === 'decomposed' ? (
-                            <div className="pl-1 leading-snug flex flex-col gap-0.5">
-                                <div className="flex items-center gap-1 text-[9px] text-fuchsia-400">
-                                    {c.reused && <Recycle size={8} className="text-sky-500 shrink-0" />}
-                                    <span className="truncate">Activity: {c.activity.name}</span>
-                                </div>
-                                {c.activity.evidenceDescription && (
-                                    <div className="flex items-center gap-1 text-[9px] text-rose-400">
-                                        {c.reused && <Recycle size={8} className="text-sky-500 shrink-0" />}
-                                        <span className="truncate">
-                                            Evidence: {c.activity.evidenceDescription}
-                                            {c.activity.evidenceMethod ? ` (${c.activity.evidenceMethod})` : ''}
-                                        </span>
-                                    </div>
+                {cell.controls.map(c => {
+                    const frameworks = c.reusedFrameworks.map(frameworkLabel);
+                    return (
+                        <div key={c.controlId} className="flex flex-col gap-0.5">
+                            <div className="flex items-center gap-1 text-[10px] text-emerald-500/90">
+                                {c.reused && (
+                                    <button onClick={(e) => onBadgeClick(e, { type: 'Control', value: c.controlName, frameworks })} className="shrink-0">
+                                        <Recycle size={9} className="text-sky-500" />
+                                    </button>
                                 )}
+                                <span className="truncate">{c.controlName}</span>
                             </div>
-                        ) : c.activity?.decompositionStatus === 'low-confidence' ? (
-                            <p className="pl-1 text-[9px] text-amber-600/80">Activity: not yet resolved</p>
-                        ) : null}
-                    </div>
-                ))}
+                            {c.activity?.decompositionStatus === 'decomposed' ? (
+                                <div className="pl-1 leading-snug flex flex-col gap-0.5">
+                                    <div className="flex items-center gap-1 text-[9px] text-fuchsia-400">
+                                        {c.reused && (
+                                            <button onClick={(e) => onBadgeClick(e, { type: 'Activity', value: c.activity!.name, frameworks })} className="shrink-0">
+                                                <Recycle size={8} className="text-sky-500" />
+                                            </button>
+                                        )}
+                                        <span className="truncate">Activity: {c.activity.name}</span>
+                                    </div>
+                                    {c.activity.evidenceDescription && (
+                                        <div className="flex items-center gap-1 text-[9px] text-rose-400">
+                                            {c.reused && (
+                                                <button
+                                                    onClick={(e) => onBadgeClick(e, {
+                                                        type: 'Evidence',
+                                                        value: c.activity!.evidenceDescription! + (c.activity!.evidenceMethod ? ` (${c.activity!.evidenceMethod})` : ''),
+                                                        frameworks,
+                                                    })}
+                                                    className="shrink-0"
+                                                >
+                                                    <Recycle size={8} className="text-sky-500" />
+                                                </button>
+                                            )}
+                                            <span className="truncate">
+                                                Evidence: {c.activity.evidenceDescription}
+                                                {c.activity.evidenceMethod ? ` (${c.activity.evidenceMethod})` : ''}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : c.activity?.decompositionStatus === 'low-confidence' ? (
+                                <p className="pl-1 text-[9px] text-amber-600/80">Activity: not yet resolved</p>
+                            ) : null}
+                        </div>
+                    );
+                })}
             </div>
         </div>
     );
@@ -708,20 +777,44 @@ function ObligationControlMatrixView({ matrix, loading, error, correlation }: {
         onTrigger: () => void;
     };
 }) {
+    const [badgeTarget, setBadgeTarget] = useState<ReuseBadgeTarget | null>(null);
+    const onBadgeClick = (e: MouseEvent, detail: ReuseBadgeDetail) => {
+        setBadgeTarget({ anchor: { x: e.clientX, y: e.clientY }, ...detail });
+    };
+
+    const [fullscreen, setFullscreen] = useState(false);
+    useEffect(() => {
+        if (!fullscreen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setFullscreen(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [fullscreen]);
+
     if (loading) return <div className="flex-1 flex items-center justify-center text-xs text-zinc-600">Loading matrix…</div>;
     if (error) return <EmptyState label="Could not load the obligation control matrix." />;
     if (!matrix.length) return <EmptyState label="No asset-type obligations/controls are mapped yet." />;
 
-    return (
-        <div className="flex-1 min-w-0 overflow-auto px-6 py-4">
-            <div className="flex items-center justify-between gap-3 mb-3">
+    const content = (
+        <div className={fullscreen ? 'h-full flex flex-col overflow-hidden px-6 py-4' : 'flex-1 min-w-0 overflow-auto px-6 py-4'}>
+            <div className="flex items-center justify-between gap-3 mb-3 shrink-0">
                 <div className="flex items-center gap-1.5 text-[10px] text-zinc-600">
                     <Recycle size={10} className="text-sky-500" />
                     <span>reused from another framework via correlation-intelligence — control, <span className="text-fuchsia-400">activity</span>, and <span className="text-rose-400">evidence</span> all badged together</span>
                 </div>
-                <CorrelateToolbar {...correlation} />
+                <div className="flex items-center gap-2">
+                    <CorrelateToolbar {...correlation} />
+                    <button
+                        onClick={() => setFullscreen(f => !f)}
+                        className="flex items-center gap-1 text-[11px] px-2.5 py-1.5 rounded border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700 transition-colors"
+                    >
+                        {fullscreen ? <Minimize size={11} /> : <Maximize size={11} />}
+                        {fullscreen ? 'Exit full screen' : 'Full screen'}
+                    </button>
+                </div>
             </div>
-            <div className="overflow-auto rounded-lg border border-zinc-800">
+            <div className={fullscreen ? 'flex-1 min-h-0 overflow-auto rounded-lg border border-zinc-800' : 'overflow-auto rounded-lg border border-zinc-800'}>
                 <table className="w-full border-collapse text-left">
                     <thead>
                         <tr className="bg-zinc-900">
@@ -749,7 +842,7 @@ function ObligationControlMatrixView({ matrix, loading, error, correlation }: {
                                                 <span className="text-zinc-700 text-xs px-1">—</span>
                                             ) : (
                                                 <div className="flex flex-col gap-1.5">
-                                                    {cells.map(cell => <MatrixCellContent key={cell.obligationId} cell={cell} />)}
+                                                    {cells.map(cell => <MatrixCellContent key={cell.obligationId} cell={cell} onBadgeClick={onBadgeClick} />)}
                                                 </div>
                                             )}
                                         </td>
@@ -760,7 +853,20 @@ function ObligationControlMatrixView({ matrix, loading, error, correlation }: {
                     </tbody>
                 </table>
             </div>
+            {badgeTarget && <ReuseBadgePopover target={badgeTarget} onClose={() => setBadgeTarget(null)} />}
         </div>
+    );
+
+    if (!fullscreen) return content;
+
+    // Covers NavShell's sidebar and CatalogView's own header/facet rail — a plain
+    // `fixed inset-0` already escapes those ancestors' layout, but portaling to
+    // body matches this file's existing overlay convention (ReuseBadgePopover,
+    // dialog.tsx's ConfirmDialog) and avoids relying on no ancestor ever gaining
+    // a transform/filter that would create a competing containing block.
+    return createPortal(
+        <div className="fixed inset-0 z-50 bg-zinc-950">{content}</div>,
+        document.body
     );
 }
 

@@ -500,13 +500,20 @@ const MATRIX_ROWS = `
     MATCH (o:Obligation)-[:BINDS_TO_TYPE]->(st:SubjectType {bindsAt: 'Asset'})
     MATCH (c:Control)-[:IMPLEMENTS]->(o)
     OPTIONAL MATCH (c)-[:REQUIRES_ACTIVITY]->(act:Activity)
-    WITH st, o, c, act, [t IN o.tags WHERE t STARTS WITH 'Framework:'][0] AS framework,
-         CASE WHEN act IS NOT NULL THEN COUNT { (act)<-[:REQUIRES_ACTIVITY]-(:Control) } > 1 ELSE false END AS controlReused
+    OPTIONAL MATCH (act)<-[:REQUIRES_ACTIVITY]-(otherControl:Control)-[:IMPLEMENTS]->(otherObligation:Obligation)
+    WHERE otherControl <> c
+    WITH st, o, c, act,
+         [t IN o.tags WHERE t STARTS WITH 'Framework:'][0] AS framework,
+         CASE WHEN act IS NOT NULL THEN COUNT { (act)<-[:REQUIRES_ACTIVITY]-(:Control) } > 1 ELSE false END AS controlReused,
+         collect(DISTINCT CASE WHEN otherObligation IS NULL THEN NULL
+             ELSE [t IN otherObligation.tags WHERE t STARTS WITH 'Framework:'][0] END) AS otherFrameworksRaw
+    WITH st, o, c, act, framework, controlReused,
+         [f IN otherFrameworksRaw WHERE f IS NOT NULL AND f <> framework] AS reusedFrameworks
     WHERE framework IS NOT NULL
     RETURN st.id AS subjectTypeId, st.name AS subjectTypeName, framework AS framework,
            o.id AS obligationId, o.name AS obligationName,
            o.frequencyUnit AS cadenceUnit, o.frequencyInterval AS cadenceInterval, o.cadenceRaw AS cadenceRaw,
-           c.id AS controlId, c.name AS controlName, controlReused AS controlReused,
+           c.id AS controlId, c.name AS controlName, controlReused AS controlReused, reusedFrameworks AS reusedFrameworks,
            act.name AS activityName, act.evidenceMethod AS evidenceMethod,
            act.evidenceDescription AS evidenceDescription, act.decompositionStatus AS decompositionStatus
     ORDER BY st.name, framework, o.name, c.name
@@ -528,6 +535,7 @@ export const getObligationControlMatrix = async () => {
             controlId: r.controlId,
             controlName: r.controlName,
             reused: Boolean(r.controlReused),
+            reusedFrameworks: r.reusedFrameworks ?? [],
             activity: r.activityName ? {
                 name: r.activityName,
                 evidenceMethod: r.evidenceMethod ?? null,
