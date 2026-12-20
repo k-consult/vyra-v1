@@ -140,6 +140,27 @@ export const v2: Contract = {
             ],
         },
 
+        // The reusable real-world action a Control requires, decomposed from
+        // its sourceText into a canonical verb-phrase plus an evidence
+        // classification (activity-model-plan.md D10-D13) — closes the gap
+        // that let two framework-specific Controls require the identical
+        // action without being the same Control. evidenceMethod/
+        // evidenceDescription/decompositionStatus are the already-resolved
+        // output of activity-resolution-intelligence (and any
+        // correlation-intelligence merge), exported as catalog data rather
+        // than re-derived per tenant — see cli/scripts/
+        // export-activities-to-catalog-feed.ts. REQUIRES_ACTIVITY
+        // (Control -> Activity, many-to-one) is realized via catalog-sync.ts's
+        // edges/ mechanism (edges/control_activity.csv), not a rel here,
+        // since the rels[] single-FK-per-node shape can't express a fan-in.
+        Activity: {
+            label: 'Activity',
+            graph: Graph.Knowledge,
+            props: { ...baseProps, evidenceMethod: 'evidenceMethod', evidenceDescription: 'evidenceDescription', decompositionStatus: 'decompositionStatus' },
+            axes: [Axis.Regulatory],
+            rels: [],
+        },
+
         ComplianceArea: {
             label: 'ComplianceArea',
             graph: Graph.Knowledge,

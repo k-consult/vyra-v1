@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
-import { deleteTenant, ingestDocumentCatalog, ingestStructure, listTenants, provisionTenant, syncTenantCatalog, runClassification } from './repo';
+import { deleteTenant, ingestDocumentCatalog, ingestStructure, listAvailableFrameworks, listTenants, provisionTenant, syncTenantCatalog, runClassification, updateTenantFrameworks } from './repo';
 import * as spec from './spec';
 
 const tenants: any = async (fastify: FastifyInstance) => {
@@ -8,6 +8,13 @@ const tenants: any = async (fastify: FastifyInstance) => {
 
     fastify.get('/', async (_req, reply) => {
         reply.send({ tenants: await listTenants() });
+    });
+
+    // The choices a tenant can scope itself to at provisioning or via PATCH
+    // .../frameworks below — a static (fixed-segment) route, registered ahead
+    // of the :name routes at the same depth per api-route-spine convention.
+    fastify.get('/frameworks', async (_req, reply) => {
+        reply.send({ frameworks: listAvailableFrameworks() });
     });
 
     // Synchronous: creates the database, scaffolds its feeds folder, and replays
@@ -38,6 +45,18 @@ const tenants: any = async (fastify: FastifyInstance) => {
     // action. Unknown tenant name propagates untouched, same convention as DELETE.
     fastify.post('/:name/catalog/sync', async (req: any, reply) => {
         const tenant = await syncTenantCatalog(req.params.name);
+        reply.send({ tenant });
+    });
+
+    // "Added later" path for applicableFrameworks — an already-active tenant
+    // can widen or narrow its scope at any point, not just at POST / time.
+    fastify.patch('/:name/frameworks', async (req: any, reply) => {
+        try {
+            spec.isValidFrameworksList(req.body?.applicableFrameworks);
+        } catch (err: any) {
+            return reply.code(400).send({ error: err.message });
+        }
+        const tenant = await updateTenantFrameworks(req.params.name, req.body.applicableFrameworks);
         reply.send({ tenant });
     });
 

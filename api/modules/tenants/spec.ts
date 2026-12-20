@@ -1,4 +1,4 @@
-import { ProvisionTenantInput, tenantExists } from './repo';
+import { ProvisionTenantInput, listAvailableFrameworks, tenantExists } from './repo';
 
 // Neo4j database names: ASCII letter first, then letters/digits/dots/dashes, case-
 // insensitive (lowercased internally), max 63 chars. Capped well under that here
@@ -28,5 +28,22 @@ export const isValidTenantProvisionRequest = async (input: Partial<ProvisionTena
     }
     if (await tenantExists(name)) {
         throw new Error(`a tenant named "${name}" already exists — choose a different name, or delete it first`);
+    }
+    if (input.applicableFrameworks !== undefined) {
+        isValidFrameworksList(input.applicableFrameworks);
+    }
+};
+
+// Shared by provisioning (optional field) and the standalone PATCH below —
+// one validation rule, not duplicated across both call sites (clean-code
+// DRY: single authoritative location for "what's a valid frameworks list").
+export const isValidFrameworksList = (applicableFrameworks: unknown): void => {
+    if (!Array.isArray(applicableFrameworks) || !applicableFrameworks.every((f) => typeof f === 'string')) {
+        throw new Error(`applicableFrameworks must be a string array; got ${JSON.stringify(applicableFrameworks)}`);
+    }
+    const available = listAvailableFrameworks();
+    const unknown = applicableFrameworks.filter((f) => !available.includes(f));
+    if (unknown.length) {
+        throw new Error(`applicableFrameworks contains unknown framework(s) [${unknown.join(', ')}]; available: [${available.join(', ')}]`);
     }
 };

@@ -1,3 +1,4 @@
+import * as R from 'ramda';
 import { DB } from '../../../lib/graph-db';
 import { config } from '../../../lib/config';
 import { listSubjectTypes } from '../catalog/repo';
@@ -436,6 +437,96 @@ export const listObligationMappings = async () => {
             })) : [],
         };
     });
+};
+
+// The org landscape across frameworks — Facility -> Asset, joined all the way
+// to realized evidence, scoped to whichever frameworks the caller passes (a
+// tenant's applicableFrameworks, resolved by the route handler via tenants/
+// repo.ts — this function stays decoupled from the Tenant registry and just
+// takes the list it's given). Empty/omitted frameworks means unfiltered,
+// same "no selection = everything" default tenants/repo.ts's
+// listAvailableFrameworks establishes. Same flat-rows-then-JS-nest shape as
+// catalog/repo.ts's getObligationControlMatrix, one level deeper (Facility ->
+// Asset -> Obligation -> Control) since this view starts from the org
+// blueprint, not the catalog alone. obl IS NULL in the WHERE clause keeps a
+// documented-absence row for an asset with no bound obligation yet, instead
+// of the frameworks filter silently dropping it (foundation.md: "documented
+// absence is a first-class state").
+const LANDSCAPE_ROWS = `
+    MATCH (f:Facility)<-[:LOCATED_AT]-(a:Asset)
+    OPTIONAL MATCH (a)-[:OF_TYPE]->(st:SubjectType)
+    OPTIONAL MATCH (obl:Obligation)-[:BINDS_TO_TYPE]->(st)
+    WITH f, a, obl, [t IN obl.tags WHERE t STARTS WITH 'Framework:'][0] AS framework
+    WHERE obl IS NULL OR size($frameworkTags) = 0 OR framework IN $frameworkTags
+    OPTIONAL MATCH (obl)-[:DEFINED_BY]->(cls:Clause)
+    OPTIONAL MATCH (cls)-[:BELONGS_TO]->(reg:Regulation)
+    OPTIONAL MATCH (cls)-[:BELONGS_TO]->(std:Standard)
+    OPTIONAL MATCH (ctl:Control)-[:IMPLEMENTS]->(obl)
+    OPTIONAL MATCH (ctl)-[:REQUIRES_ACTIVITY]->(act:Activity)
+    OPTIONAL MATCH (tsk:Task)-[:IMPLEMENTS]->(ctl)
+    OPTIONAL MATCH (evd:Evidence)-[:PRODUCED_BY]->(tsk)
+    RETURN f.id AS facilityId, f.name AS facilityName,
+           a.id AS assetId, a.name AS assetName, a.category AS assetCategory,
+           framework AS framework,
+           obl.id AS obligationId, obl.name AS obligationName,
+           coalesce(reg.id, std.id) AS sourceId, coalesce(reg.name, std.name) AS sourceName,
+           ctl.id AS controlId, ctl.name AS controlName,
+           act.id AS activityId, act.name AS activityName,
+           act.evidenceMethod AS evidenceMethod, act.evidenceDescription AS evidenceDescription,
+           act.decompositionStatus AS decompositionStatus,
+           evd.id AS evidenceId
+    ORDER BY f.name, a.name, framework, obl.name, ctl.name
+`;
+
+export const getComplianceLandscape = async (frameworks: string[] = []) => {
+    const frameworkTags = frameworks.map((fw) => `Framework:${fw}`);
+    const raw: any = await db().fetch(LANDSCAPE_ROWS, { frameworkTags });
+    const rows = Array.isArray(raw) ? raw : [raw];
+
+    const toControls = (obligationRows: any[]) =>
+        R.values(R.mapObjIndexed((controlRows: any[]) => ({
+            controlId: controlRows[0].controlId,
+            controlName: controlRows[0].controlName,
+            // evidenceMethod/evidenceDescription are the *required* evidence —
+            // what this control's Activity says should be produced and how
+            // (activity-model-plan.md D11-D13, same fields catalog/repo.ts's
+            // matrix surfaces) — distinct from evidenceCount below, which is
+            // how many Evidence nodes have actually been produced against it
+            // so far. Gated on decompositionStatus === 'decomposed' same as
+            // the matrix's MatrixCellContent, so a not-yet-resolved Activity
+            // doesn't show a blank/misleading evidence line.
+            activity: controlRows[0].activityId ? {
+                id: controlRows[0].activityId,
+                name: controlRows[0].activityName,
+                evidenceMethod: controlRows[0].evidenceMethod ?? null,
+                evidenceDescription: controlRows[0].decompositionStatus === 'decomposed' ? (controlRows[0].evidenceDescription ?? null) : null,
+                decompositionStatus: controlRows[0].decompositionStatus ?? null,
+            } : null,
+            evidenceCount: R.uniq(controlRows.map((r) => r.evidenceId).filter(Boolean)).length,
+        }), R.groupBy((r: any) => r.controlId, obligationRows.filter((r) => r.controlId))));
+
+    const toObligations = (assetRows: any[]) =>
+        R.values(R.mapObjIndexed((obligationRows: any[]) => ({
+            obligationId: obligationRows[0].obligationId,
+            obligationName: obligationRows[0].obligationName,
+            framework: obligationRows[0].framework ?? null,
+            source: obligationRows[0].sourceId ? { id: obligationRows[0].sourceId, name: obligationRows[0].sourceName } : null,
+            controls: toControls(obligationRows),
+        }), R.groupBy((r: any) => r.obligationId, assetRows.filter((r) => r.obligationId))));
+
+    const toAssets = (facilityRows: any[]) =>
+        R.values(R.mapObjIndexed((assetRows: any[]) => ({
+            assetId: assetRows[0].assetId,
+            assetName: assetRows[0].assetName,
+            assetCategory: assetRows[0].assetCategory,
+            obligations: toObligations(assetRows),
+        }), R.groupBy((r: any) => r.assetId, facilityRows)));
+
+    return R.values(R.mapObjIndexed((rowsForFacility: any[]) => ({
+        facilityId: rowsForFacility[0].facilityId,
+        facilityName: rowsForFacility[0].facilityName,
+        assets: toAssets(rowsForFacility),
+    }), R.groupBy((r: any) => r.facilityId, rows.filter((r: any) => r?.facilityId))));
 };
 
 // Reclassify an Asset that already has a resolved subject-type-proposal Decision

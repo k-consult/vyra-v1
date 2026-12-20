@@ -1,12 +1,42 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Building2, Check, Plus, Power, Trash2 } from 'lucide-react';
+import { Building2, Check, Pencil, Plus, Power, Trash2 } from 'lucide-react';
 import { tenants, Tenant } from '@/lib/api';
 import { getActiveTenant, setActiveTenant } from '@/lib/active-tenant';
 import { Dialog, ConfirmDialog } from '@/components/dialog';
 
 const NAME_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
+
+// Shared by the New Tenant form and each row's inline editor below — one
+// multi-select chip bar, not two copies of the same toggle logic. Empty
+// `selected` means "all frameworks" (tenants/repo.ts's listAvailableFrameworks
+// default) — shown as its own implicit state, not a chip of its own, so a
+// user can't select "All" and a specific framework at once by accident.
+function FrameworkChips({ available, selected, onToggle }: { available: string[]; selected: string[]; onToggle: (fw: string) => void }) {
+    if (available.length === 0) return <p className="text-[10px] text-zinc-600">No frameworks discovered in the catalog.</p>;
+    return (
+        <div className="flex items-center gap-1.5 flex-wrap">
+            {available.map((fw) => {
+                const active = selected.includes(fw);
+                return (
+                    <button
+                        key={fw}
+                        type="button"
+                        onClick={() => onToggle(fw)}
+                        className={`text-[10.5px] px-2 py-1 rounded-full border transition-colors ${
+                            active
+                                ? 'bg-sky-500/10 text-sky-300 border-sky-500/30'
+                                : 'border-zinc-800 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300'
+                        }`}
+                    >
+                        {fw}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
 
 function formatCreatedAt(createdAt: any): string {
     if (!createdAt) return '';
@@ -17,20 +47,29 @@ function formatCreatedAt(createdAt: any): string {
     return `${year}-${pad(month)}-${pad(day)} ${pad(hour)}:${pad(minute)}`;
 }
 
-function NewTenantForm({ onCreated, onCancel }: { onCreated: (name: string) => void; onCancel: () => void }) {
+function NewTenantForm({ availableFrameworks, onCreated, onCancel }: {
+    availableFrameworks: string[];
+    onCreated: (name: string) => void;
+    onCancel: () => void;
+}) {
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
+    const [frameworks, setFrameworks] = useState<string[]>([]);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    const toggleFramework = (fw: string) =>
+        setFrameworks((prev) => (prev.includes(fw) ? prev.filter((f) => f !== fw) : [...prev, fw]));
 
     const submit = () => {
         setSubmitting(true);
         setError(null);
-        tenants.provision({ name, description: description || undefined })
+        tenants.provision({ name, description: description || undefined, applicableFrameworks: frameworks.length ? frameworks : undefined })
             .then(() => {
                 onCreated(name);
                 setName('');
                 setDescription('');
+                setFrameworks([]);
             })
             .catch((err: any) => setError(err.message))
             .finally(() => setSubmitting(false));
@@ -51,6 +90,13 @@ function NewTenantForm({ onCreated, onCancel }: { onCreated: (name: string) => v
                 placeholder="description (optional)"
                 className="bg-zinc-950 border border-zinc-800 rounded px-2 py-1.5 text-xs text-zinc-200"
             />
+            <div className="flex flex-col gap-1 pt-1">
+                <p className="text-[10px] text-zinc-500">
+                    Applicable frameworks — {frameworks.length === 0 ? <span className="text-sky-400">all frameworks (recommended default)</span> : `${frameworks.length} selected`}.
+                    The full catalog loads either way; this only scopes the Obligation Mapping landscape view.
+                </p>
+                <FrameworkChips available={availableFrameworks} selected={frameworks} onToggle={toggleFramework} />
+            </div>
             {error && <p className="text-[11px] text-red-400">{error}</p>}
             <div className="flex gap-2">
                 <button
@@ -71,16 +117,84 @@ function NewTenantForm({ onCreated, onCancel }: { onCreated: (name: string) => v
     );
 }
 
+// Inline, in-cell editor for an already-active tenant's frameworks — the
+// "added later" path tenants/repo.ts's updateTenantFrameworks backs. Collapses
+// back to the summary text on Save/Cancel; onUpdated hands the fresh tenant
+// back to the row rather than the row re-fetching the whole list.
+function FrameworksCell({ tenant, availableFrameworks, onUpdated }: {
+    tenant: Tenant;
+    availableFrameworks: string[];
+    onUpdated: (tenant: Tenant) => void;
+}) {
+    const [editing, setEditing] = useState(false);
+    const [selected, setSelected] = useState<string[]>(tenant.applicableFrameworks ?? []);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const toggleFramework = (fw: string) =>
+        setSelected((prev) => (prev.includes(fw) ? prev.filter((f) => f !== fw) : [...prev, fw]));
+
+    const save = () => {
+        setSaving(true);
+        setError(null);
+        tenants.updateFrameworks(tenant.name, selected)
+            .then(({ tenant: updated }) => { onUpdated(updated); setEditing(false); })
+            .catch((err: any) => setError(err.message))
+            .finally(() => setSaving(false));
+    };
+
+    if (!editing) {
+        const summary = (tenant.applicableFrameworks?.length ?? 0) === 0
+            ? 'All frameworks'
+            : tenant.applicableFrameworks!.join(', ');
+        return (
+            <div className="flex items-center gap-1.5">
+                <span className="text-xs text-zinc-400">{summary}</span>
+                <button
+                    onClick={() => { setSelected(tenant.applicableFrameworks ?? []); setEditing(true); }}
+                    title="Change which frameworks this tenant is scoped to"
+                    className="text-zinc-600 hover:text-sky-400"
+                >
+                    <Pencil size={10} />
+                </button>
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex flex-col gap-1.5 max-w-[220px]">
+            <FrameworkChips available={availableFrameworks} selected={selected} onToggle={toggleFramework} />
+            {error && <p className="text-[10px] text-red-400">{error}</p>}
+            <div className="flex gap-1.5">
+                <button
+                    onClick={save}
+                    disabled={saving}
+                    className="text-[10.5px] px-2 py-0.5 rounded bg-emerald-600 text-zinc-950 disabled:opacity-40"
+                >
+                    {saving ? 'Saving…' : 'Save'}
+                </button>
+                <button onClick={() => setEditing(false)} disabled={saving} className="text-[10.5px] px-2 py-0.5 rounded border border-zinc-800 text-zinc-400">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    );
+}
+
 function TenantTableRow({
     tenant,
     active,
+    availableFrameworks,
     onActivate,
     onDeleted,
+    onUpdated,
 }: {
     tenant: Tenant;
     active: boolean;
+    availableFrameworks: string[];
     onActivate: () => void;
     onDeleted: () => void;
+    onUpdated: (tenant: Tenant) => void;
 }) {
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -110,6 +224,9 @@ function TenantTableRow({
             <td className="px-3 py-2 align-top text-xs text-zinc-400">{tenant.description || <span className="text-zinc-600">—</span>}</td>
             <td className="px-3 py-2 align-top text-xs text-zinc-400">
                 {tenant.authoritiesLoaded?.length ? tenant.authoritiesLoaded.join(', ') : <span className="text-zinc-600">none</span>}
+            </td>
+            <td className="px-3 py-2 align-top">
+                <FrameworksCell tenant={tenant} availableFrameworks={availableFrameworks} onUpdated={onUpdated} />
             </td>
             <td className="px-3 py-2 align-top">
                 <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
@@ -154,6 +271,7 @@ function TenantTableRow({
 
 export function TenantManagementDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const [list, setList] = useState<Tenant[]>([]);
+    const [availableFrameworks, setAvailableFrameworks] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [creating, setCreating] = useState(false);
@@ -165,13 +283,19 @@ export function TenantManagementDialog({ open, onClose }: { open: boolean; onClo
     const loadList = () => {
         setLoading(true);
         setLoadError(null);
-        tenants.list()
-            .then(({ tenants: rows }) => setList(rows))
+        Promise.all([tenants.list(), tenants.availableFrameworks()])
+            .then(([{ tenants: rows }, { frameworks }]) => { setList(rows); setAvailableFrameworks(frameworks); })
             .catch((err: any) => setLoadError(err.message))
             .finally(() => setLoading(false));
     };
 
     useEffect(() => { if (open) loadList(); }, [open]);
+
+    // The PATCH response already carries the updated tenant — patch it into
+    // the in-memory list rather than re-fetching, so the row's own
+    // FrameworksCell doesn't flicker back open mid-edit.
+    const onTenantUpdated = (updated: Tenant) =>
+        setList((prev) => prev.map((t) => (t.name === updated.name ? updated : t)));
 
     // Switches which tenant every view reads from, at runtime (api/API.ts's
     // onRequest hook reads X-Tenant per request — no API restart needed). Reloading
@@ -202,7 +326,13 @@ export function TenantManagementDialog({ open, onClose }: { open: boolean; onClo
                 whatever it was before, and every view (Onboarding's Blueprint
                 stage included) keeps reading that tenant's data, which looks
                 exactly like the new tenant's structure "copied" from the old one. */}
-            {creating && <NewTenantForm onCreated={(name) => { setCreating(false); activate(name); }} onCancel={() => setCreating(false)} />}
+            {creating && (
+                <NewTenantForm
+                    availableFrameworks={availableFrameworks}
+                    onCreated={(name) => { setCreating(false); activate(name); }}
+                    onCancel={() => setCreating(false)}
+                />
+            )}
 
             {activeTenant && (
                 <button onClick={() => activate(null)} className="text-[10px] text-zinc-500 hover:text-zinc-300 underline mb-2">
@@ -221,6 +351,7 @@ export function TenantManagementDialog({ open, onClose }: { open: boolean; onClo
                             <th className="px-3 py-2">Name</th>
                             <th className="px-3 py-2">Description</th>
                             <th className="px-3 py-2">Regulation</th>
+                            <th className="px-3 py-2">Frameworks</th>
                             <th className="px-3 py-2">Status</th>
                             <th className="px-3 py-2">Actions</th>
                         </tr>
@@ -231,8 +362,10 @@ export function TenantManagementDialog({ open, onClose }: { open: boolean; onClo
                                 key={t.name}
                                 tenant={t}
                                 active={t.name === activeTenant}
+                                availableFrameworks={availableFrameworks}
                                 onActivate={() => activate(t.name)}
                                 onDeleted={loadList}
+                                onUpdated={onTenantUpdated}
                             />
                         ))}
                     </tbody>

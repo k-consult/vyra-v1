@@ -1,0 +1,13 @@
+id,name,evidenceMethod,evidenceDescription,decompositionStatus
+ACT-ESG-06,Conduct sampling,Document,Sludge manifest,decomposed
+ACT-ESG-03,Conduct emission test,Manual Log,Fuel emission log,decomposed
+ACT-ISO-01,Conduct emission test,Manual Log,Emission test log,decomposed
+ACT-AA-04,Measure height,Lab,Stack height log,decomposed
+ACT-HW-01,Hazardous Waste Yard — Storage Duration Limit (<=90 days),,,
+ACT-HW-02,Conduct handover,Document,Manifest,decomposed
+ACT-HW-03,Hazardous Waste Yard — Segregation & Labelling,,,
+ACT-ISO-05,Conduct water test,Document,Water quality test log,decomposed
+ACT-WA-05,Create manifest,Document,Sludge manifest,decomposed
+ACT-AA-06,Measure,Manual Log,Stack height log,decomposed
+ACT-SWM-05,Conduct effluent test,Document,Effluent test certificate,decomposed
+ACT-ESG-11,Log waste data,Document,Waste log,decomposed

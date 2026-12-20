@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Rocket, Circle, Upload, CheckCircle2, HelpCircle, Clock, FileText, Sparkles } from 'lucide-react';
-import { blueprint, catalog, intelligence, onboarding, tenants, type ObligationMapping, type StructureSummary, type StructureTreeNode, type Tenant } from '@/lib/api';
+import { Rocket, Circle, Upload, CheckCircle2, HelpCircle, Clock, FileText, Sparkles, ListTree, Network, Workflow, FileCheck2 } from 'lucide-react';
+import { blueprint, catalog, intelligence, onboarding, tenants, type ComplianceLandscapeFacility, type ObligationMapping, type StructureSummary, type StructureTreeNode, type Tenant } from '@/lib/api';
 import { PageHeader } from '@/components/page-header';
 import { LoadingState, ErrorState, RefreshButton, UploadTrigger, InstanceTree, StructureLegend, iconForLabel } from '@/features/tenant/shared';
 import { BlueprintEditor } from '@/features/tenant/blueprint';
@@ -677,7 +677,238 @@ function ObligationTreeNode({ node, mappingByAssetId, onNeedsAnnotation }: {
     );
 }
 
+// Same multi-select chip shape as the Tenants dialog's FrameworkChips
+// (tenants.tsx) — not shared across those two features (no cross-feature
+// import convention in this codebase), but the same rule: empty selection
+// means "every framework currently loaded," matching the API's and
+// tenants/repo.ts's own default.
+function FrameworkFilterChips({ available, selected, onToggle }: { available: string[]; selected: string[]; onToggle: (fw: string) => void }) {
+    if (available.length === 0) return null;
+    return (
+        <div className="flex items-center gap-1.5 flex-wrap">
+            {available.map((fw) => {
+                const active = selected.includes(fw);
+                return (
+                    <button
+                        key={fw}
+                        onClick={() => onToggle(fw)}
+                        className={`text-[10.5px] px-2 py-1 rounded-full border transition-colors ${
+                            active ? 'bg-sky-500/10 text-sky-300 border-sky-500/30' : 'border-zinc-800 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300'
+                        }`}
+                    >
+                        {fw}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+type LandscapeControl = ComplianceLandscapeFacility['assets'][number]['obligations'][number]['controls'][number];
+type LandscapeObligation = ComplianceLandscapeFacility['assets'][number]['obligations'][number];
+type LandscapeAsset = ComplianceLandscapeFacility['assets'][number];
+
+// Two distinct evidence facts, never merged into one badge: what's required
+// (Activity.evidenceDescription/evidenceMethod — the matrix's own
+// "Evidence: <description> (<method>)" convention, catalog.tsx's
+// MatrixCellContent) and how many Evidence nodes have actually been produced
+// against it so far (evidenceCount — near-always 0 in this seed data, since
+// Evidence here is mostly synthetic per-Incident, not yet wired to the newer
+// obligation-control-matrix Tasks). A bare "0 evidence" badge with no
+// required-evidence text reads as "nothing is needed," which is backwards.
+function LandscapeControlRow({ control }: { control: LandscapeControl }) {
+    const { activity, evidenceCount } = control;
+    return (
+        <div className="flex flex-col gap-0.5 pl-[19px] py-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10.5px] text-zinc-500">{control.controlName}</span>
+                {activity && (
+                    <span className="flex items-center gap-1 text-[9.5px] px-1.5 py-0.5 rounded bg-fuchsia-500/10 text-fuchsia-300 border border-fuchsia-500/30">
+                        <Workflow size={9} /> {activity.name}
+                    </span>
+                )}
+            </div>
+            {activity?.evidenceDescription ? (
+                <div className="flex items-center gap-1.5 flex-wrap pl-1">
+                    <span className="text-[9.5px] text-rose-400">
+                        Evidence required: {activity.evidenceDescription}
+                        {activity.evidenceMethod ? ` (${activity.evidenceMethod})` : ''}
+                    </span>
+                    <span className={`flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded border ${
+                        evidenceCount > 0 ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'border-zinc-800 text-zinc-600'
+                    }`}>
+                        <FileCheck2 size={8} /> {evidenceCount} on file
+                    </span>
+                </div>
+            ) : activity?.decompositionStatus === 'low-confidence' ? (
+                <p className="text-[9.5px] text-amber-600/80 pl-1">Evidence requirement not yet resolved</p>
+            ) : null}
+        </div>
+    );
+}
+
+function LandscapeObligationRow({ obligation }: { obligation: LandscapeObligation }) {
+    return (
+        <div className="flex flex-col gap-0.5 px-2 py-1">
+            <div className="flex items-center gap-2 flex-wrap">
+                <FileText size={11} className="text-sky-500/70 shrink-0" />
+                <span className="text-[11px] text-zinc-400">{obligation.obligationName}</span>
+                {obligation.framework && (
+                    <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/30">{obligation.framework}</span>
+                )}
+            </div>
+            <p className="text-[10px] text-zinc-600 pl-[19px]">{obligation.source?.name ?? 'UNKNOWN'}</p>
+            {obligation.controls.map((c) => <LandscapeControlRow key={c.controlId} control={c} />)}
+        </div>
+    );
+}
+
+// obligations.length === 0 renders as "no obligations" rather than hiding the
+// asset — documented absence (foundation.md), same discipline the structure
+// view's ObligationTreeNode already follows.
+function LandscapeAssetRow({ asset }: { asset: LandscapeAsset }) {
+    const [open, setOpen] = useState(true);
+    const NodeIcon = iconForLabel('Asset');
+    return (
+        <div className="flex flex-col gap-1">
+            <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center gap-2 px-2 py-1.5 text-left">
+                <NodeIcon size={12} className="text-zinc-500" />
+                <span className="text-xs text-zinc-300">{asset.assetName}</span>
+                {asset.assetCategory && <span className="text-[10px] text-zinc-600">{asset.assetCategory}</span>}
+                <span className="ml-auto text-[10px] text-zinc-500">
+                    {asset.obligations.length === 0 ? 'no obligations' : `${asset.obligations.length} obligation(s)`}
+                </span>
+            </button>
+            {open && asset.obligations.length > 0 && (
+                <div className="flex flex-col gap-1 pl-5 ml-1.5 border-l border-zinc-800/60">
+                    {asset.obligations.map((o) => <LandscapeObligationRow key={o.obligationId} obligation={o} />)}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function LandscapeFacilityNode({ facility }: { facility: ComplianceLandscapeFacility }) {
+    const [open, setOpen] = useState(true);
+    const NodeIcon = iconForLabel('Facility');
+    return (
+        <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 px-2 py-1">
+            <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center gap-2 px-2 py-1.5 text-left">
+                <NodeIcon size={12} className="text-zinc-500" />
+                <span className="text-xs text-zinc-300">{facility.facilityName}</span>
+                <span className="ml-auto text-[10px] text-zinc-500">{facility.assets.length} asset(s)</span>
+            </button>
+            {open && (
+                <div className="flex flex-col gap-1 pl-5 ml-1.5 border-l border-zinc-800/60">
+                    {facility.assets.map((a) => <LandscapeAssetRow key={a.assetId} asset={a} />)}
+                </div>
+            )}
+        </div>
+    );
+}
+
+// The cross-framework view (onboarding/repo.ts's getComplianceLandscape) — a
+// flat Facility -> Asset roll-up independent of the Blueprint's deeper Level
+// hierarchy (Building/Floor/Area aren't in this query), carrying Activity and
+// realized-evidence-count per Control that the structure-tree view next to it
+// doesn't. Deliberately a second, simpler tree rather than reworking
+// ObligationTreeNode to merge two differently-shaped endpoints — that
+// stage's classification-status badges (pending/none/rejected) come from a
+// Decision this endpoint doesn't return at all.
+function FrameworkLandscapeView() {
+    const [availableFrameworks, setAvailableFrameworks] = useState<string[]>([]);
+    const [entitled, setEntitled] = useState(false);
+    const [selected, setSelected] = useState<string[]>([]);
+    const [entitlementLoaded, setEntitlementLoaded] = useState(false);
+    const [landscape, setLandscape] = useState<ComplianceLandscapeFacility[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
+
+    // The active tenant's own applicableFrameworks (tenants/repo.ts) is a
+    // hard entitlement scope, not merely a default — a tenant licensed for
+    // only CPCB/ISO must never see ESG here, no matter what chip state this
+    // view is in on its own. When one is configured, the chip set itself is
+    // confined to the entitled frameworks (and pre-checked, so "what's
+    // shown" and "what's checked" never disagree); only an unrestricted
+    // tenant sees the full discovered catalog list, unchecked, same as
+    // before this was wired to entitlement.
+    useEffect(() => {
+        const activeTenant = getActiveTenant();
+        Promise.all([tenants.availableFrameworks(), tenants.list()])
+            .then(([{ frameworks }, { tenants: rows }]) => {
+                const tenantEntitlement = rows.find((t) => t.name === activeTenant)?.applicableFrameworks ?? [];
+                if (tenantEntitlement.length > 0) {
+                    setAvailableFrameworks(tenantEntitlement);
+                    setSelected(tenantEntitlement);
+                    setEntitled(true);
+                } else {
+                    setAvailableFrameworks(frameworks);
+                }
+            })
+            .finally(() => setEntitlementLoaded(true));
+    }, []);
+
+    const load = () => {
+        setLoading(true);
+        setError(false);
+        // An empty chip selection still must not fall back to "unfiltered"
+        // for an entitled tenant — that's exactly how ESG leaked through
+        // for a CPCB/ISO-only tenant before this fix. Unentitled (empty
+        // entitlement) keeps the old meaning: no chips checked = everything.
+        const frameworks = selected.length > 0 ? selected : (entitled ? availableFrameworks : []);
+        onboarding.complianceLandscape(frameworks)
+            .then(({ landscape }) => setLandscape(landscape))
+            .catch(() => setError(true))
+            .finally(() => setLoading(false));
+    };
+
+    useEffect(() => { if (entitlementLoaded) load(); }, [entitlementLoaded, selected]);
+
+    const toggleFramework = (fw: string) => setSelected((prev) => (prev.includes(fw) ? prev.filter((f) => f !== fw) : [...prev, fw]));
+
+    return (
+        <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+                <p className="text-sm text-zinc-400 leading-relaxed max-w-[70ch]">
+                    Every facility and asset, with the obligations bound to it, the controls that implement them, and
+                    the activity/evidence trail behind each — filterable by framework.
+                </p>
+                <RefreshButton onClick={load} />
+            </div>
+            <div className="flex items-center gap-2">
+                <Network size={12} className="text-zinc-500 shrink-0" />
+                <span className="text-[10.5px] text-zinc-500 shrink-0">{selected.length === 0 && !entitled ? 'All frameworks' : 'Showing:'}</span>
+                <FrameworkFilterChips available={availableFrameworks} selected={selected} onToggle={toggleFramework} />
+            </div>
+            {entitled && (
+                <p className="text-[10px] text-zinc-600">
+                    This tenant is licensed for {availableFrameworks.join(', ')} only — widen it from the Tenants dialog.
+                </p>
+            )}
+
+            {loading && <LoadingState label="Loading landscape…" />}
+            {error && <ErrorState onRetry={load} />}
+            {!loading && !error && landscape.length === 0 && (
+                <p className="text-sm text-zinc-500 italic">No structure yet — upload the tenant&rsquo;s structure first.</p>
+            )}
+            {!loading && !error && landscape.length > 0 && (
+                <div className="flex flex-col gap-2">
+                    {landscape.map((f) => <LandscapeFacilityNode key={f.facilityId} facility={f} />)}
+                </div>
+            )}
+        </div>
+    );
+}
+
+type MappingView = 'structure' | 'landscape';
+
+const MAPPING_VIEWS: { id: MappingView; label: string; icon: React.ElementType }[] = [
+    { id: 'structure', label: 'Structure view', icon: ListTree },
+    { id: 'landscape', label: 'Framework landscape', icon: Network },
+];
+
 function ObligationMappingStage({ onNeedsAnnotation }: { onNeedsAnnotation: () => void }) {
+    const [view, setView] = useState<MappingView>('structure');
     const [tree, setTree] = useState<StructureTreeNode[]>([]);
     const [mappings, setMappings] = useState<ObligationMapping[]>([]);
     const [loading, setLoading] = useState(true);
@@ -706,23 +937,43 @@ function ObligationMappingStage({ onNeedsAnnotation }: { onNeedsAnnotation: () =
 
     return (
         <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-                <p className="text-sm text-zinc-400 leading-relaxed max-w-[70ch]">
-                    Your obligations, mapped onto the structure you uploaded — expand an asset to see what applies to it.{' '}
-                    {pendingCount > 0 ? `${pendingCount} still need confirming in Annotate.` : 'All caught up.'}
-                </p>
-                <RefreshButton onClick={load} />
+            <div className="flex items-center gap-1.5">
+                {MAPPING_VIEWS.map(({ id, label, icon: Icon }) => (
+                    <button
+                        key={id}
+                        onClick={() => setView(id)}
+                        className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition-colors ${
+                            view === id ? 'bg-sky-500/10 text-sky-300 border-sky-500/30' : 'border-zinc-800 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300'
+                        }`}
+                    >
+                        <Icon size={11} /> {label}
+                    </button>
+                ))}
             </div>
-            {tree.length === 0 ? (
-                <p className="text-sm text-zinc-500 italic">No structure yet — upload the tenant&rsquo;s structure first.</p>
+
+            {view === 'landscape' ? (
+                <FrameworkLandscapeView />
             ) : (
-                <div className="flex flex-col gap-2">
-                    {tree.map((n) => (
-                        <div key={n.node.id} className="rounded-lg border border-zinc-800 bg-zinc-900/40 px-2 py-1">
-                            <ObligationTreeNode node={n} mappingByAssetId={mappingByAssetId} onNeedsAnnotation={onNeedsAnnotation} />
+                <>
+                    <div className="flex items-center justify-between">
+                        <p className="text-sm text-zinc-400 leading-relaxed max-w-[70ch]">
+                            Your obligations, mapped onto the structure you uploaded — expand an asset to see what applies to it.{' '}
+                            {pendingCount > 0 ? `${pendingCount} still need confirming in Annotate.` : 'All caught up.'}
+                        </p>
+                        <RefreshButton onClick={load} />
+                    </div>
+                    {tree.length === 0 ? (
+                        <p className="text-sm text-zinc-500 italic">No structure yet — upload the tenant&rsquo;s structure first.</p>
+                    ) : (
+                        <div className="flex flex-col gap-2">
+                            {tree.map((n) => (
+                                <div key={n.node.id} className="rounded-lg border border-zinc-800 bg-zinc-900/40 px-2 py-1">
+                                    <ObligationTreeNode node={n} mappingByAssetId={mappingByAssetId} onNeedsAnnotation={onNeedsAnnotation} />
+                                </div>
+                            ))}
                         </div>
-                    ))}
-                </div>
+                    )}
+                </>
             )}
         </div>
     );

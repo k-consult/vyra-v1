@@ -299,6 +299,10 @@ export const onboarding = {
     proposeBlueprint: (input: ProposeBlueprintInput) =>
         post<{ decision: any }>('/onboarding/blueprints', input),
     obligationMapping: () => get<{ mappings: ObligationMapping[] }>('/onboarding/obligation-mapping'),
+    // frameworks omitted/empty = every framework currently loaded, same
+    // default as tenants.provision's applicableFrameworks.
+    complianceLandscape: (frameworks: string[] = []) =>
+        get<{ landscape: ComplianceLandscapeFacility[] }>(`/onboarding/compliance-landscape${frameworks.length ? `?frameworks=${frameworks.join(',')}` : ''}`),
     reclassify: (assetId: string, subjectTypeOverride: string, reviewedBy?: string, reviewNote?: string) =>
         post<{ decision: any; asset: any; subjectType: any }>(`/onboarding/obligation-mapping/${assetId}/reclassify`, { subjectTypeOverride, reviewedBy, reviewNote }),
     // Writes nothing — a preview the Annotate row's "Invoke model" button uses
@@ -327,6 +331,39 @@ export type ObligationMapping = {
     }[];
 };
 
+// Facility -> Asset -> Obligation -> Control -> Activity/evidenceCount, the
+// shape onboarding/repo.ts's getComplianceLandscape returns. An asset with no
+// bound obligation yet shows obligations: [] — a documented-absence state,
+// not missing data (foundation.md).
+export type ComplianceLandscapeFacility = {
+    facilityId: string;
+    facilityName: string;
+    assets: {
+        assetId: string;
+        assetName: string;
+        assetCategory?: string;
+        obligations: {
+            obligationId: string;
+            obligationName: string;
+            framework: string | null;
+            source: { id: string; name: string } | null;
+            controls: {
+                controlId: string;
+                controlName: string;
+                // evidenceDescription/evidenceMethod is the *required*
+                // evidence (what the Activity says should be produced, and
+                // how) — null until activity-resolution-intelligence has
+                // decomposed it (decompositionStatus === 'decomposed').
+                // evidenceCount (sibling field below) is how many Evidence
+                // nodes have actually been produced so far — a different
+                // question the UI must not conflate with this one.
+                activity: { id: string; name: string; evidenceMethod: string | null; evidenceDescription: string | null; decompositionStatus: string | null } | null;
+                evidenceCount: number;
+            }[];
+        }[];
+    }[];
+};
+
 export type Tenant = {
     name: string;
     description: string;
@@ -336,6 +373,7 @@ export type Tenant = {
     port: number;
     status: string;
     authoritiesLoaded: string[];
+    applicableFrameworks: string[];
     createdAt: string;
     lastCatalogSyncAt?: string;
     lastClassificationRunAt?: string;
@@ -435,7 +473,10 @@ export const blueprint = {
 
 export const tenants = {
     list:     () => get<{ tenants: Tenant[] }>('/tenants'),
-    provision: (input: { name: string; description?: string }) => post<{ tenant: Tenant }>('/tenants', input),
+    availableFrameworks: () => get<{ frameworks: string[] }>('/tenants/frameworks'),
+    provision: (input: { name: string; description?: string; applicableFrameworks?: string[] }) => post<{ tenant: Tenant }>('/tenants', input),
+    updateFrameworks: (name: string, applicableFrameworks: string[]) =>
+        patch<{ tenant: Tenant }>(`/tenants/${name}/frameworks`, { applicableFrameworks }),
     remove:   (name: string) => del<{ databaseDropped: boolean }>(`/tenants/${name}`),
     syncCatalog: (name: string) => post<{ tenant: Tenant }>(`/tenants/${name}/catalog/sync`),
     runClassification: (name: string) => post<{ tenant: Tenant }>(`/tenants/${name}/classification/run`),

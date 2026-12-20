@@ -1,0 +1,18 @@
+id,name,evidenceMethod,evidenceDescription,decompositionStatus
+ACT-AMCI-01,Inspect Statutory Requirements,Document,Statutory inspection certificate,decomposed
+ACT-AMCI-02,Conduct visit,Document,service report,decomposed
+ACT-AMCI-03,Conduct inspection,Document,inspection certificate,decomposed
+ACT-AMCI-04,Conduct visit,Manual Log,AMC visit log,decomposed
+ACT-AMCI-06,Conduct Fire Extinguisher Check,Manual Log,Fire Extinguisher Check Log,decomposed
+ACT-AMCI-07,Conduct visit,Document,AMC visit manifest,decomposed
+ACT-AMCI-08,Conduct emission test,Document,Emission test certificate,decomposed
+ACT-AMCI-09,Visit,Manual Log,AMC visit log,decomposed
+ACT-AMCI-10,Visit,Document,AMC visit log,decomposed
+ACT-AMCI-11,Conduct visit,Manual Log,Visit log,decomposed
+ACT-AMCI-12,Conduct visit,Manual Log,AMC visit log,decomposed
+ACT-AMCI-14,Inspect,Manual Log,Extinguisher inspection log,decomposed
+ACT-AMCI-16,Conduct AMC visit,Document,AMC visit certificate,decomposed
+ACT-AMCI-17,Conduct oil test,Document,oil test certificate,decomposed
+ACT-AMCI-18,Conduct visit,Manual Log,Visit log,decomposed
+ACT-AMCI-19,Conduct inspection,Manual Log,Inspection log,decomposed
+ACT-AMCI-20,Conduct visit,Manual Log,visit log,decomposed

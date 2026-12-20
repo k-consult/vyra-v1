@@ -121,6 +121,7 @@ interface TenantRegistration {
     port: number;
     status: string;
     authoritiesLoaded: string[];
+    applicableFrameworks: string[];
 }
 
 const registerTenant = async (registration: TenantRegistration) => {
@@ -144,6 +145,30 @@ const listAuthorityBoards = (): string[] =>
         .filter(e => e.isDirectory() && e.name !== 'ignore')
         .map(e => e.name);
 
+const FRAMEWORK_TAG_PATTERN = /Framework:[A-Za-z0-9_-]+/g;
+
+// A tenant's "applicable frameworks" is entitlement data (foundation.md §4:
+// "entitlement is data, never a build flag"), not a different catalog load —
+// the full catalog is always replayed (provisionTenant below), and this list
+// only scopes what tenant-facing views (onboarding's compliance-landscape)
+// show. Frameworks are a cross-cutting tag on Obligation.tags (catalog/
+// repo.ts's getObligationControlMatrix), independent of which authority board
+// authored the row, so the canonical set is discovered by scanning every
+// board's obligations.csv for its raw Framework:<X> tag text — a regex pass,
+// not a full CSV parse — rather than assuming board name == framework name.
+export const listAvailableFrameworks = (): string[] => {
+    const frameworks = new Set<string>();
+    for (const board of listAuthorityBoards()) {
+        const obligationsPath = path.join(CATALOG_FEEDS_DIR, board, 'obligations.csv');
+        if (!fs.existsSync(obligationsPath)) continue;
+        const content = fs.readFileSync(obligationsPath, 'utf-8');
+        for (const match of content.matchAll(FRAMEWORK_TAG_PATTERN)) {
+            frameworks.add(match[0].slice('Framework:'.length));
+        }
+    }
+    return Array.from(frameworks).sort();
+};
+
 // Spawns the existing, already-idempotent catalog-sync.ts untouched — provisioning
 // reuses the proven ingestion path rather than re-implementing it in-process.
 // authority omitted (null) syncs every board except ignore/, same as ingest.sh.
@@ -158,6 +183,12 @@ const runCatalogSync = (authority: string | null, databaseName: string): Promise
 export interface ProvisionTenantInput {
     name: string;
     description?: string;
+    // Entitlement data (foundation.md §4), not a catalog-load scope — the full
+    // catalog is still replayed below regardless of this list (see
+    // listAvailableFrameworks above). Omitted or empty means "all frameworks",
+    // the same default every tenant provisioned before this field existed
+    // already has.
+    applicableFrameworks?: string[];
 }
 
 // Four steps, same order every time: create the database, scaffold its feeds
@@ -199,10 +230,32 @@ export const provisionTenant = async (input: ProvisionTenantInput) => {
         port: config.db.twin.port,
         status: 'active',
         authoritiesLoaded,
+        applicableFrameworks: input.applicableFrameworks ?? [],
     });
 
     log.info(`tenants.repo: provisioned '${databaseName}', loaded authorities: ${authoritiesLoaded.join(', ') || 'none'}`);
     return tenant;
+};
+
+const UPDATE_TENANT_FRAMEWORKS = `
+    MATCH (t:Tenant {id: $name})
+    SET t.applicableFrameworks = $applicableFrameworks
+    RETURN properties(t) AS tenant
+`;
+
+// "Added later" path for applicableFrameworks — onboarding doesn't have to
+// get this right on day one; a tenant admin can widen or narrow it at any
+// point, same revocable-entitlement shape as foundation.md §3's collective-
+// intelligence opt-in. Empty array means "all frameworks", same as omitting
+// the field at provision time.
+export const updateTenantFrameworks = async (name: string, applicableFrameworks: string[]) => {
+    const tenant = await getTenant(name);
+    if (!tenant) throw new Error(`no tenant named "${name}"`);
+
+    const raw: any = await registryDb().exec(UPDATE_TENANT_FRAMEWORKS, { name, applicableFrameworks });
+    const row = Array.isArray(raw) ? raw[0] : raw;
+    log.info(`tenants.repo: set '${name}' applicableFrameworks to [${applicableFrameworks.join(', ') || 'all'}]`);
+    return row?.tenant;
 };
 
 const RECORD_CATALOG_SYNC = `

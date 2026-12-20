@@ -1,0 +1,18 @@
+id,name,evidenceMethod,evidenceDescription,decompositionStatus
+ACT-ISO-01,Conduct emission test,Manual Log,Emission test log,decomposed
+ACT-AMCI-01,Inspect Statutory Requirements,Document,Statutory inspection certificate,decomposed
+ACT-ESG-03,Conduct emission test,Manual Log,Fuel emission log,decomposed
+ACT-HW-02,Conduct handover,Document,Manifest,decomposed
+ACT-ISO-05,Conduct water test,Document,Water quality test log,decomposed
+ACT-AMCI-07,Conduct visit,Document,AMC visit manifest,decomposed
+ACT-SWM-05,Conduct effluent test,Document,Effluent test certificate,decomposed
+ACT-ISO-08,Conduct Mock drill,Manual Log,Mock drill record,decomposed
+ACT-ISO-09,Conduct emission test,Document,Emission test certificate,decomposed
+ACT-ISO-10,Measure noise,Lab,Noise measurement report,decomposed
+ACT-ISO-11,Conduct leak check,Manual Log,Leak check log,decomposed
+ACT-ISO-12,Detect Leak,Manual Log,Leak detection log,decomposed
+ACT-AMCI-14,Inspect,Manual Log,Extinguisher inspection log,decomposed
+ACT-ISO-14,Fire System — Legal Register Update,,,
+ACT-AMCI-17,Conduct oil test,Document,oil test certificate,decomposed
+ACT-ESG-11,Log waste data,Document,Waste log,decomposed
+ACT-ISO-17,Record spill drill,Manual Log,Spill drill record log,decomposed

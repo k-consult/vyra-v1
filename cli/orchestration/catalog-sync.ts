@@ -53,6 +53,7 @@ const FILENAME_TO_ENTITY_TYPE: Record<string, string> = {
     'subjectTypes.csv': 'SubjectType',
     'applicabilityAttributes.csv': 'ApplicabilityAttribute',
     'applicabilityRules.csv': 'ApplicabilityRule',
+    'activities.csv': 'Activity',
 };
 
 // Many-valued relationships (one source row, more than one target) can't go through
@@ -61,6 +62,12 @@ const FILENAME_TO_ENTITY_TYPE: Record<string, string> = {
 // discovery as node feeds, just a different target: compileEdges, not compile.
 const FILENAME_TO_EDGE_DEF: Record<string, EdgeDef> = {
     'rule_attribute.csv': { relType: 'TESTS', sourceCol: 'ruleId', sourceLabel: 'ApplicabilityRule', targetCol: 'attributeId', targetLabel: 'ApplicabilityAttribute' },
+    // Many-Controls-to-one-Activity fan-in (activity-model-plan.md) — each
+    // board only ever declares the pairs for its own Controls (even where
+    // the same Activity is also declared by another board, harmlessly
+    // re-MERGEd), so this never depends on another board's nodes already
+    // being loaded. See cli/scripts/export-activities-to-catalog-feed.ts.
+    'control_activity.csv': { relType: 'REQUIRES_ACTIVITY', sourceCol: 'controlId', sourceLabel: 'Control', targetCol: 'activityId', targetLabel: 'Activity' },
 };
 
 async function syncAuthority(authority: string, dumpPath: string | null): Promise<void> {

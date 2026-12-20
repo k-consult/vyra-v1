@@ -3,7 +3,7 @@ import {
     listCutoverCriteria, proposeCutoverCriterion, listBlueprints, proposeBlueprint,
     listHazards, proposeHazard, listHazardAssessments, proposeHazardAssessment,
     listEmergencyPlans, proposeEmergencyPlan, listObligationMappings, reclassifyAsset,
-    suggestClassification,
+    suggestClassification, getComplianceLandscape,
 } from './repo';
 import * as spec from './spec';
 
@@ -95,6 +95,19 @@ const onboarding: any = async (fastify: FastifyInstance) => {
 
     fastify.get('/obligation-mapping', async (_req, reply) => {
         reply.send({ mappings: await listObligationMappings() });
+    });
+
+    // Facility -> Asset -> Obligation -> Control -> Activity/Evidence, scoped
+    // to ?frameworks=CPCB,ISO (omitted or empty = every framework currently
+    // loaded). The UI passes a tenant's own applicableFrameworks here rather
+    // than this route resolving them itself — see tenants/repo.ts's
+    // listAvailableFrameworks/updateTenantFrameworks for where that list
+    // comes from.
+    fastify.get('/compliance-landscape', async (req: any, reply) => {
+        const frameworks = typeof req.query?.frameworks === 'string'
+            ? req.query.frameworks.split(',').map((f: string) => f.trim()).filter(Boolean)
+            : [];
+        reply.send({ landscape: await getComplianceLandscape(frameworks) });
     });
 
     // Corrects an already-resolved classification — unlike approve/reject above,

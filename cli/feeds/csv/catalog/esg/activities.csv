@@ -1,0 +1,12 @@
+id,name,evidenceMethod,evidenceDescription,decompositionStatus
+ACT-ISO-01,Conduct emission test,Manual Log,Emission test log,decomposed
+ACT-ESG-02,Conduct fuel log,Manual Log,Fuel log,decomposed
+ACT-ESG-03,Conduct emission test,Manual Log,Fuel emission log,decomposed
+ACT-ESG-04,Conduct fuel log,Manual Log,Fuel log,decomposed
+ACT-ISO-05,Conduct water test,Document,Water quality test log,decomposed
+ACT-ESG-06,Conduct sampling,Document,Sludge manifest,decomposed
+ACT-ESG-07,Conduct discharge,Manual Log,Discharge log,decomposed
+ACT-ESG-08,Conduct energy meter test,Manual Log,Energy meter test log,decomposed
+ACT-ESG-09,Conduct energy meter test,Manual Log,Energy meter log,decomposed
+ACT-ISO-12,Detect Leak,Manual Log,Leak detection log,decomposed
+ACT-ESG-11,Log waste data,Document,Waste log,decomposed
