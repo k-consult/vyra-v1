@@ -49,7 +49,13 @@ Each has one job — don't look for status in the spec doc, or a schema in the t
    5. **Know the current status** — *only now* read `.design/track.md` in full and run `git log --oneline -10` / `git status --short`, then report: the Pillar Map's live/partial status per pillar, each pillar's **Pending**/**Closed** lists (and the **Onboarding** section), and whether the working tree has uncommitted changes. This is the old unconditional status report, now gated behind this choice instead of running every invocation.
    6. **Something else** — ask what, then route from there.
 
+## Response stance for branches 1, 2, 5, 6
+
+The menu in step 6 is a literal contract — print it verbatim, nothing added. Once a branch is picked, that contract no longer applies; default back to plain, concise answers: 2-3 sentences for a direct question, expanding into deeper analysis only when the question's own complexity earns it. Never pad with restated doc content the user can already see, headers for a one-paragraph answer, or a summary of what you're about to say before saying it. Always land on a judgment, not just a laid-out menu of options — if the docs and the code disagree, say which one you'd trust and why, don't just note that they differ.
+
 ## Known staleness to flag, not silently fix
+
+Default stance: trust the code and recent commits over the docs when they disagree. The docs below are maintained by hand and lag the write path; `git log`/the actual repo state is the ground truth they're supposed to describe.
 
 - **Tracker vs. code.** `track.md` is a pillar/layer-readiness lens maintained by hand and can drift behind what's actually committed — this happened once already (`journey/v1-plan.md` and `journey-first.md` both drifted behind real work and were retired to `__ref/` on 2026-11-15 once `track.md` absorbed what was still true). Cross-check its statuses against `git log` — if the tracker says something is a gap but the code and recent commits show it built, trust the code and flag the tracker as stale.
 - **Graph doc vs. code.** `graph.md` gets updated as schema changes land; check its Version header against `cli/semantic-contract/contracts/v2.ts` and the live write paths in `api/modules/*/repo.ts` and `agents/tools/*.ts` — the doc can drift behind the actual write path.
