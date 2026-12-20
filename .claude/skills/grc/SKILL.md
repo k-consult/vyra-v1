@@ -1,13 +1,13 @@
 ---
 name: grc
-description: Resumes work on the agentic-grc platform across sessions — reads the canonical docs (foundation, graph, architecture, domain, tracker), cross-checks git log/status, reports current status and open gaps. INVOKE at session start, after a context reset, or when asked "where were we"/"what's next".
+description: Resumes work on the agentic-grc platform across sessions — reads the canonical docs (foundation, graph, architecture, domain), then presents a fixed menu (understand foundation/architecture, understand graph model, add a feature, fix a bug, know current status, something else) and routes from the reply. Status/tracker/git are only loaded if "know current status" is picked. INVOKE at session start, after a context reset, or when asked "where were we"/"what's next".
 ---
 
 # grc — Session Resume
 
-Load this first when starting or resuming a session on this platform with no prior context. It replaces re-reading the canonical docs from scratch by doing the read + synthesis in one pass, then hands off to the right paired skill for whatever comes next.
+Load this first when starting or resuming a session on this platform with no prior context. It reads the canonical docs once, shows a fixed menu with no summary or commentary, and routes from whatever the reply picks — including, if asked for, the status report the old version of this skill used to print unconditionally.
 
-This skill reports **current status**, not a plan. It does not read or synthesize `.design/plan.md` — that document is phase-sequencing detail for whoever is actively planning a phase, not session-resume context. If a task genuinely needs the plan's phase sequencing, read it separately at that point.
+This skill does not read or synthesize `.design/plan.md` — that document is phase-sequencing detail for whoever is actively planning a phase, not session-resume context. If a task genuinely needs the plan's phase sequencing, read it separately at that point.
 
 ## The canonical docs (in reading order)
 
@@ -21,22 +21,33 @@ Each has one job — don't look for status in the spec doc, or a schema in the t
 
 ## What to do when invoked
 
-1. Read `.design/foundation.md` in full — what this platform is, the 7-layer operating model (persona/capability only, no status), the two central assets, and the requirement tables.
-2. Read only `.design/graph.md`'s header (Version / Status / Source data lines) — not the full schema. If schema, entity, or relationship detail is actually needed for the task at hand, read `.design/graph.md` in full at that point rather than loading it here.
-3. Read `.design/architecture.md`'s Orientation + "Layers at a Glance" table — the component map. Stable across phases; skim unless the task is architectural.
-4. Read `.design/domain.md`'s Bounded Context overview (top section) — skim; full Entity/Repository/Specification detail only needed when actually designing a module or aggregate.
-5. Read `.design/track.md` in full — the Pillar Map plus each pillar's **Pending**/**Closed** lists are the authoritative "what's live vs. gap" view; the **Onboarding** section covers the cross-cutting transition work that doesn't belong to one pillar.
-6. Run `git log --oneline -10` and `git status --short` — the docs describe intent, git is ground truth for what's actually committed vs. sitting uncommitted in the working tree.
-7. Report back — **every time this skill runs**, not just on first load — in this order:
-   - **Current status** — the Pillar Map's live/partial status per pillar, and whether the working tree has uncommitted changes.
-   - **Open gaps/decisions** — pull directly from each pillar's **Pending** checklist and the **Onboarding** section; they're already itemized, don't re-derive from scratch.
-   - **Candidate next steps** — name what the tracker's Pending items mark as least-blocked, as observations from the tracker, not a committed plan. If more than one is genuinely ready, state the tradeoff rather than silently picking one.
-8. Then **stop and ask** — don't pick a direction yourself. Use `AskUserQuestion` with options along these lines (adapt wording to what the state report actually surfaced):
-   - Understand the platform — how it works
-   - Add a new feature
-   - Debug an issue
-   - Something else
-   Route the answer to the right paired skill below rather than assuming which one the user wants.
+1. Read `.design/foundation.md` in full.
+2. Read only `.design/graph.md`'s header (Version / Status / Source data lines) — not the full schema yet.
+3. Read `.design/architecture.md`'s Orientation + "Layers at a Glance" table.
+4. Read `.design/domain.md`'s Bounded Context overview (top section).
+5. Do **not** read `.design/track.md`, and do **not** run `git log`/`git status` yet — both are loaded only if "Know the current status" is picked below. Nothing in this skill runs a status check until that option is chosen.
+6. Report back **exactly** this and nothing else — no synthesis, no status, no gaps, no recommendation, no restating what the docs said:
+
+   ```
+   (docs read: foundation.md, graph.md, architecture.md, domain.md)
+
+   1. Understand foundation/architecture/design
+   2. Understand graph model
+   3. Add a new feature
+   4. Fix a bug
+   5. Know the current status
+   6. Something else
+   ```
+
+   Plain text output, not `AskUserQuestion` — six options exceeds that tool's four-option cap, and the point is to show only this menu, not wrap it in a tool-mediated prompt.
+
+7. Take the reply (a number or the user's own words) and go straight into the matching action — no recap first:
+   1. **Understand foundation/architecture/design** — walk through what was already read in steps 1–3 conversationally; go deeper into any section on request.
+   2. **Understand graph model** — read `.design/graph.md` in full now (step 2 above only loaded its header); walk through domains, entities, and relationships.
+   3. **Add a new feature** — hand off to `clean-code` (and `graph-spine`/`api-route-spine` as the work touches those layers).
+   4. **Fix a bug** — same paired skills as #3; ask what's broken before reading anything further.
+   5. **Know the current status** — *only now* read `.design/track.md` in full and run `git log --oneline -10` / `git status --short`, then report: the Pillar Map's live/partial status per pillar, each pillar's **Pending**/**Closed** lists (and the **Onboarding** section), and whether the working tree has uncommitted changes. This is the old unconditional status report, now gated behind this choice instead of running every invocation.
+   6. **Something else** — ask what, then route from there.
 
 ## Known staleness to flag, not silently fix
 
